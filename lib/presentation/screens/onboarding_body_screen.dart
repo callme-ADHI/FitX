@@ -115,6 +115,8 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
         startDate: existing?.startDate ?? DateTime.now(),
         notificationsEnabled: existing?.notificationsEnabled ?? true,
         navStyle: existing?.navStyle ?? NavStyle.standard,
+        radialHapticsEnabled: existing?.radialHapticsEnabled ?? true,
+        radialSoundEnabled: existing?.radialSoundEnabled ?? true,
       );
 
       await ref.read(repositoryProvider).saveBodyProfile(profile);

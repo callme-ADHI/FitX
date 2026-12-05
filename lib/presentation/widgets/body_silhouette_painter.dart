@@ -125,21 +125,39 @@ class BodySilhouetteMorph extends StatelessWidget {
     final pos = computeStatePosition();
     return Column(
       children: [
-        SizedBox(
-          height: 210,
-          width: 170,
-          child: CustomPaint(
-            painter: _BodySilhouettePainter(
-              sex: sex,
-              preset: preset,
-              statePosition: pos,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: FitxColors.borderSubtle),
+            gradient: RadialGradient(
+              colors: [
+                FitxColors.primary.withValues(alpha: 0.09),
+                const Color(0xFF101010),
+              ],
+              radius: 0.9,
+            ),
+          ),
+          child: SizedBox(
+            height: 204,
+            width: 158,
+            child: CustomPaint(
+              painter: _BodySilhouettePainter(
+                sex: sex,
+                preset: preset,
+                statePosition: pos,
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
-          'Morph state ${(pos + 1).toStringAsFixed(1)} / 6.0 · Deterministic vector',
-          style: const TextStyle(color: FitxColors.textMuted, fontSize: 11),
+          'Stage ${(pos + 1).toStringAsFixed(1)} / 6.0 · Deterministic vector',
+          style: const TextStyle(
+            color: FitxColors.textMuted,
+            fontSize: 10.5,
+            letterSpacing: 0.2,
+          ),
         ),
       ],
     );
@@ -219,22 +237,47 @@ class _BodySilhouettePainter extends CustomPainter {
 
     final cx = size.width / 2;
     final scaleY = size.height / 200.0;
+    final rimColor = Color.lerp(
+      FitxColors.textSecondary,
+      FitxColors.primary,
+      (statePosition / 5.0).clamp(0.25, 0.95),
+    )!;
 
     final fillPaint = Paint()
-      ..color = FitxColors.surfaceElevated
-      ..style = PaintingStyle.fill;
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0xFF282222),
+          FitxColors.surfaceElevated,
+          Color(0xFF141414),
+        ],
+      ).createShader(Offset.zero & size);
     final strokePaint = Paint()
-      ..color = FitxColors.accentSlate
+      ..color = rimColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
+      ..strokeWidth = 1.65;
 
-    // Subtle measurement guide lines
+    // Subtle biometric calibration lines & center axis
     final guidePaint = Paint()
       ..color = FitxColors.borderSubtle
       ..strokeWidth = 1.0;
-    canvas.drawLine(Offset(14, 48 * scaleY), Offset(size.width - 14, 48 * scaleY), guidePaint);
-    canvas.drawLine(Offset(14, 88 * scaleY), Offset(size.width - 14, 88 * scaleY), guidePaint);
-    canvas.drawLine(Offset(14, 110 * scaleY), Offset(size.width - 14, 110 * scaleY), guidePaint);
+    canvas.drawLine(Offset(cx, 6), Offset(cx, size.height - 6), guidePaint);
+    canvas.drawLine(
+      Offset(12, 48 * scaleY),
+      Offset(size.width - 12, 48 * scaleY),
+      guidePaint,
+    );
+    canvas.drawLine(
+      Offset(12, 88 * scaleY),
+      Offset(size.width - 12, 88 * scaleY),
+      guidePaint,
+    );
+    canvas.drawLine(
+      Offset(12, 110 * scaleY),
+      Offset(size.width - 12, 110 * scaleY),
+      guidePaint,
+    );
 
     // Head
     canvas.drawCircle(Offset(cx, 20 * scaleY), 12.5, fillPaint);

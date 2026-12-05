@@ -19,6 +19,8 @@ class UserProfile {
     required this.startDate,
     this.notificationsEnabled = true,
     this.navStyle = NavStyle.standard,
+    this.radialHapticsEnabled = true,
+    this.radialSoundEnabled = true,
   });
 
   final String id;
@@ -35,6 +37,8 @@ class UserProfile {
   final DateTime startDate;
   final bool notificationsEnabled;
   final NavStyle navStyle;
+  final bool radialHapticsEnabled;
+  final bool radialSoundEnabled;
 
   UserProfile copyWith({
     String? id,
@@ -52,6 +56,8 @@ class UserProfile {
     DateTime? startDate,
     bool? notificationsEnabled,
     NavStyle? navStyle,
+    bool? radialHapticsEnabled,
+    bool? radialSoundEnabled,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -68,6 +74,8 @@ class UserProfile {
       startDate: startDate ?? this.startDate,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       navStyle: navStyle ?? this.navStyle,
+      radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
+      radialSoundEnabled: radialSoundEnabled ?? this.radialSoundEnabled,
     );
   }
 
@@ -88,7 +96,9 @@ class UserProfile {
           unitPreference == other.unitPreference &&
           startDate == other.startDate &&
           notificationsEnabled == other.notificationsEnabled &&
-          navStyle == other.navStyle;
+          navStyle == other.navStyle &&
+          radialHapticsEnabled == other.radialHapticsEnabled &&
+          radialSoundEnabled == other.radialSoundEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -106,6 +116,8 @@ class UserProfile {
         startDate,
         notificationsEnabled,
         navStyle,
+        radialHapticsEnabled,
+        radialSoundEnabled,
       );
 }
 

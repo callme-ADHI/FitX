@@ -240,6 +240,8 @@ class FitxRepository {
               startDate: profile.startDate,
               notificationsEnabled: Value(profile.notificationsEnabled),
               navStyle: Value(profile.navStyle.name),
+              radialHapticsEnabled: Value(profile.radialHapticsEnabled),
+              radialSoundEnabled: Value(profile.radialSoundEnabled),
             ),
           );
 
@@ -397,37 +399,41 @@ class FitxRepository {
     }
   }
 
-  Future<void> updateUnitPreference(UnitPreference unit) async {
+  Future<void> _updateProfileFields(UserProfileRowsCompanion fields) async {
     final profile = await getProfile();
     if (profile == null) return;
     await (db.update(db.userProfileRows)
           ..where((t) => t.id.equals(profile.id)))
-        .write(UserProfileRowsCompanion(unitPreference: Value(unit.name)));
+        .write(fields);
   }
 
-  Future<void> updateEquipmentContext(EquipmentContext context) async {
-    final profile = await getProfile();
-    if (profile == null) return;
-    await (db.update(db.userProfileRows)
-          ..where((t) => t.id.equals(profile.id)))
-        .write(UserProfileRowsCompanion(equipmentContext: Value(context.name)));
-  }
+  Future<void> updateUnitPreference(UnitPreference unit) =>
+      _updateProfileFields(
+        UserProfileRowsCompanion(unitPreference: Value(unit.name)),
+      );
 
-  Future<void> updateNotificationsEnabled(bool enabled) async {
-    final profile = await getProfile();
-    if (profile == null) return;
-    await (db.update(db.userProfileRows)
-          ..where((t) => t.id.equals(profile.id)))
-        .write(UserProfileRowsCompanion(notificationsEnabled: Value(enabled)));
-  }
+  Future<void> updateEquipmentContext(EquipmentContext context) =>
+      _updateProfileFields(
+        UserProfileRowsCompanion(equipmentContext: Value(context.name)),
+      );
 
-  Future<void> updateNavStyle(NavStyle navStyle) async {
-    final profile = await getProfile();
-    if (profile == null) return;
-    await (db.update(db.userProfileRows)
-          ..where((t) => t.id.equals(profile.id)))
-        .write(UserProfileRowsCompanion(navStyle: Value(navStyle.name)));
-  }
+  Future<void> updateNotificationsEnabled(bool enabled) =>
+      _updateProfileFields(
+        UserProfileRowsCompanion(notificationsEnabled: Value(enabled)),
+      );
+
+  Future<void> updateNavStyle(NavStyle navStyle) => _updateProfileFields(
+        UserProfileRowsCompanion(navStyle: Value(navStyle.name)),
+      );
+
+  Future<void> updateRadialHapticsEnabled(bool enabled) =>
+      _updateProfileFields(
+        UserProfileRowsCompanion(radialHapticsEnabled: Value(enabled)),
+      );
+
+  Future<void> updateRadialSoundEnabled(bool enabled) => _updateProfileFields(
+        UserProfileRowsCompanion(radialSoundEnabled: Value(enabled)),
+      );
 
   Future<void> updateRecoveryHours(MuscleGroup group, int hours) async {
     await db.into(db.muscleRecoverySettingRows).insertOnConflictUpdate(
@@ -1051,6 +1057,8 @@ class FitxRepository {
         startDate: row.startDate,
         notificationsEnabled: row.notificationsEnabled,
         navStyle: NavStyle.values.byName(row.navStyle),
+        radialHapticsEnabled: row.radialHapticsEnabled,
+        radialSoundEnabled: row.radialSoundEnabled,
       );
 
   Goal _mapGoal(GoalRow row) => Goal(

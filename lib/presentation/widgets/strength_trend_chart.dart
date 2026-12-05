@@ -96,33 +96,69 @@ class _StrengthPainter extends CustomPainter {
     }
 
     if (points.length == 1) {
+      final pt = Offset(size.width / 2, yFor(points.first.e1RmKg));
       canvas.drawCircle(
-        Offset(size.width / 2, yFor(points.first.e1RmKg)),
+        pt,
+        8,
+        Paint()..color = FitxColors.secondary.withValues(alpha: 0.25),
+      );
+      canvas.drawCircle(
+        pt,
         4.5,
-        Paint()..color = FitxColors.accentSlate,
+        Paint()..color = FitxColors.secondary,
       );
       return;
     }
 
     final path = Path();
-    final dotPaint = Paint()..color = FitxColors.textPrimary;
+    final areaPath = Path();
+    final dotPaint = Paint()..color = FitxColors.secondary;
+    final plotted = <Offset>[];
     for (var i = 0; i < points.length; i++) {
       final x = (i / (points.length - 1)) * size.width;
       final y = yFor(points[i].e1RmKg);
+      final pt = Offset(x, y);
+      plotted.add(pt);
       if (i == 0) {
         path.moveTo(x, y);
+        areaPath.moveTo(x, size.height - 12);
+        areaPath.lineTo(x, y);
       } else {
         path.lineTo(x, y);
+        areaPath.lineTo(x, y);
       }
-      canvas.drawCircle(Offset(x, y), 3.0, dotPaint);
     }
+    areaPath.lineTo(plotted.last.dx, size.height - 12);
+    areaPath.close();
+
+    final areaPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          FitxColors.secondary.withValues(alpha: 0.24),
+          FitxColors.secondary.withValues(alpha: 0.0),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(areaPath, areaPaint);
 
     final linePaint = Paint()
-      ..color = FitxColors.accentSlate
+      ..color = FitxColors.secondary
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeWidth = 2.3
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
     canvas.drawPath(path, linePaint);
+
+    for (final pt in plotted) {
+      canvas.drawCircle(pt, 2.8, dotPaint);
+    }
+    canvas.drawCircle(
+      plotted.last,
+      7.5,
+      Paint()..color = FitxColors.secondary.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(plotted.last, 3.5, Paint()..color = FitxColors.textPrimary);
   }
 
   @override

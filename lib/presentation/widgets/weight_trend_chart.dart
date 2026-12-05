@@ -63,21 +63,38 @@ class _SparklinePainter extends CustomPainter {
     final span = math.max(0.5, maxVal - minVal);
 
     final path = Path();
+    final areaPath = Path();
     for (var i = 0; i < values.length; i++) {
       final x = (i / (values.length - 1)) * size.width;
       final normY = (values[i] - minVal) / span;
       final y = size.height - 8 - normY * (size.height - 16);
       if (i == 0) {
         path.moveTo(x, y);
+        areaPath.moveTo(x, size.height);
+        areaPath.lineTo(x, y);
       } else {
         path.lineTo(x, y);
+        areaPath.lineTo(x, y);
       }
     }
+    areaPath.lineTo(size.width, size.height);
+    areaPath.close();
+
+    final areaPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          FitxColors.accent.withValues(alpha: 0.28),
+          FitxColors.accent.withValues(alpha: 0.0),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(areaPath, areaPaint);
 
     final linePaint = Paint()
       ..color = FitxColors.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -85,8 +102,14 @@ class _SparklinePainter extends CustomPainter {
 
     final lastNorm = (values.last - minVal) / span;
     final lastY = size.height - 8 - lastNorm * (size.height - 16);
+    final tip = Offset(size.width - 2, lastY);
     canvas.drawCircle(
-      Offset(size.width, lastY),
+      tip,
+      7,
+      Paint()..color = FitxColors.accent.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(
+      tip,
       3.5,
       Paint()..color = FitxColors.textPrimary,
     );
@@ -202,45 +225,83 @@ class _WeightChartPainter extends CustomPainter {
     if (targetWeightKg != null) {
       final ty = yFor(targetWeightKg!);
       final targetPaint = Paint()
-        ..color = FitxColors.positive.withValues(alpha: 0.7)
-        ..strokeWidth = 1.2;
+        ..color = FitxColors.secondary.withValues(alpha: 0.75)
+        ..strokeWidth = 1.25;
       for (double x = 0; x < size.width; x += 8) {
-        canvas.drawLine(Offset(x, ty), Offset(math.min(x + 4, size.width), ty), targetPaint);
+        canvas.drawLine(
+          Offset(x, ty),
+          Offset(math.min(x + 4, size.width), ty),
+          targetPaint,
+        );
       }
     }
 
     if (points.length == 1) {
       final pt = Offset(size.width / 2, yFor(points.first.rolling7DayAvgKg));
-      canvas.drawCircle(pt, 4, Paint()..color = FitxColors.accent);
+      canvas.drawCircle(
+        pt,
+        8,
+        Paint()..color = FitxColors.accent.withValues(alpha: 0.25),
+      );
+      canvas.drawCircle(pt, 4.5, Paint()..color = FitxColors.accent);
       return;
     }
 
     final dotPaint = Paint()
-      ..color = FitxColors.textMuted.withValues(alpha: 0.7)
+      ..color = FitxColors.textMuted.withValues(alpha: 0.6)
       ..style = PaintingStyle.fill;
 
     final avgPath = Path();
+    final areaPath = Path();
+    Offset lastAvgPt = Offset.zero;
     for (var i = 0; i < points.length; i++) {
       final x = (i / (points.length - 1)) * size.width;
       final rawY = yFor(points[i].rawWeightKg);
       final avgY = yFor(points[i].rolling7DayAvgKg);
+      lastAvgPt = Offset(x, avgY);
 
-      canvas.drawCircle(Offset(x, rawY), 2.5, dotPaint);
+      canvas.drawCircle(Offset(x, rawY), 2.3, dotPaint);
       if (i == 0) {
         avgPath.moveTo(x, avgY);
+        areaPath.moveTo(x, size.height - 12);
+        areaPath.lineTo(x, avgY);
       } else {
         avgPath.lineTo(x, avgY);
+        areaPath.lineTo(x, avgY);
       }
     }
+    areaPath.lineTo(lastAvgPt.dx, size.height - 12);
+    areaPath.close();
+
+    final areaPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          FitxColors.accent.withValues(alpha: 0.24),
+          FitxColors.accent.withValues(alpha: 0.0),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(areaPath, areaPaint);
 
     final avgPaint = Paint()
       ..color = FitxColors.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     canvas.drawPath(avgPath, avgPaint);
+    canvas.drawCircle(
+      lastAvgPt,
+      7.5,
+      Paint()..color = FitxColors.accent.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(
+      lastAvgPt,
+      3.5,
+      Paint()..color = FitxColors.textPrimary,
+    );
   }
 
   @override

@@ -24,6 +24,10 @@ class UserProfileRows extends Table {
   BoolColumn get notificationsEnabled =>
       boolean().withDefault(const Constant(true))();
   TextColumn get navStyle => text().withDefault(const Constant('standard'))();
+  BoolColumn get radialHapticsEnabled =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get radialSoundEnabled =>
+      boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -253,7 +257,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'fitx_db'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -268,6 +272,16 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.addColumn(userProfileRows, userProfileRows.navStyle);
+          }
+          if (from < 4) {
+            await m.addColumn(
+              userProfileRows,
+              userProfileRows.radialHapticsEnabled,
+            );
+            await m.addColumn(
+              userProfileRows,
+              userProfileRows.radialSoundEnabled,
+            );
           }
         },
       );

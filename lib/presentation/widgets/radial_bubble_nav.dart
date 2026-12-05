@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/audio/radial_tick_player.dart';
 
 /// Opt-in Nexus-style radial gesture navigation overlay.
 /// Reused verbatim from Nexus's `radial_bubble_nav.dart` (150ms hold in bottom
@@ -76,7 +77,7 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
         });
         _ctrl.forward();
         final hapticsOn =
-            ref.read(profileStreamProvider).valueOrNull?.notificationsEnabled ??
+            ref.read(profileStreamProvider).valueOrNull?.radialHapticsEnabled ??
                 true;
         if (hapticsOn) {
           HapticFeedback.heavyImpact();
@@ -134,11 +135,14 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
 
     if (newIndex != _selectedIndex) {
       setState(() => _selectedIndex = newIndex);
-      final hapticsOn =
-          ref.read(profileStreamProvider).valueOrNull?.notificationsEnabled ??
-              true;
-      if (hapticsOn) {
-        HapticFeedback.selectionClick();
+      if (newIndex != -1) {
+        final profile = ref.read(profileStreamProvider).valueOrNull;
+        if (profile?.radialHapticsEnabled ?? true) {
+          HapticFeedback.selectionClick();
+        }
+        if (profile?.radialSoundEnabled ?? true) {
+          RadialTickPlayer.playTick();
+        }
       }
     }
   }
@@ -166,6 +170,7 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
   @override
   Widget build(BuildContext context) {
     final alertCount = ref.watch(activeAlertCountProvider);
+    ref.watch(profileStreamProvider);
 
     return Positioned.fill(
       // The overlay is always there but only captures events when needed

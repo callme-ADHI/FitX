@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fitx/app/providers.dart';
 import 'package:fitx/app/theme.dart';
+import 'package:fitx/core/audio/radial_tick_player.dart';
 import 'package:fitx/domain/models/entities.dart';
 import 'package:fitx/domain/models/enums.dart';
 import 'package:fitx/presentation/screens/alerts_screen.dart';
+import 'package:fitx/presentation/screens/dashboard_screen.dart';
 import 'package:fitx/presentation/screens/onboarding_body_screen.dart';
+import 'package:fitx/presentation/screens/progress_tracker_screen.dart';
+import 'package:fitx/presentation/screens/settings_screen.dart';
 import 'package:fitx/presentation/screens/workout_plan_screen.dart';
 import 'package:fitx/presentation/widgets/body_silhouette_painter.dart';
 import 'package:fitx/presentation/widgets/fitx_bottom_nav_bar.dart';
@@ -290,5 +295,361 @@ void main() {
     expect(theme.colorScheme.error, equals(const Color(0xFFB8860B)));
     expect(FitxColors.primaryVariant, equals(const Color(0xFF8B1E1E)));
     expect(FitxColors.secondaryVariant, equals(const Color(0xFF8C6508)));
+  });
+
+  testWidgets(
+      'RadialNavOverlay emits tick sound and haptic click across icon changes and respects Settings toggles',
+      (WidgetTester tester) async {
+    final platformCalls = <MethodCall>[];
+    final tickCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call);
+      return null;
+    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(RadialTickPlayer.channel, (call) async {
+      tickCalls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(RadialTickPlayer.channel, null);
+    });
+
+    final start = DateTime(2026, 3, 1);
+    final enabledProfile = UserProfile(
+      id: 'u1',
+      heightCm: 178,
+      weightKg: 80,
+      age: 28,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+      radialHapticsEnabled: true,
+      radialSoundEnabled: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('radial_enabled'),
+        overrides: [
+          profileStreamProvider
+              .overrideWith((ref) => Stream.value(enabledProfile)),
+          skipAlertsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          plateauAlertsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const Scaffold(
+            body: Stack(
+              children: [
+                Center(child: Text('Body')),
+                RadialNavOverlay(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    platformCalls.clear();
+    tickCalls.clear();
+
+    final g1 = await tester.startGesture(const Offset(400, 580));
+    await tester.pump(const Duration(milliseconds: 170));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Initial hold triggers heavyImpact vibration only.
+    expect(
+      platformCalls.where((c) => c.method == 'HapticFeedback.vibrate').length,
+      equals(1),
+    );
+    expect(tickCalls, isEmpty);
+
+    // Move to PLAN (~230 deg) then straight UP (~270 deg -> PROGRESS)
+    await g1.moveTo(const Offset(304, 445));
+    await tester.pump(const Duration(milliseconds: 40));
+    await g1.moveTo(const Offset(400, 400));
+    await tester.pump(const Duration(milliseconds: 40));
+    await g1.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      tickCalls.where((c) => c.method == 'playTick').length,
+      equals(2),
+    );
+    expect(
+      platformCalls
+          .where(
+            (c) =>
+                c.method == 'HapticFeedback.vibrate' &&
+                c.arguments == 'HapticFeedbackType.selectionClick',
+          )
+          .length,
+      equals(2),
+    );
+
+    // Now test with both radial vibration & tick sound disabled.
+    final disabledProfile = enabledProfile.copyWith(
+      radialHapticsEnabled: false,
+      radialSoundEnabled: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('radial_disabled'),
+        overrides: [
+          profileStreamProvider
+              .overrideWith((ref) => Stream.value(disabledProfile)),
+          skipAlertsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          plateauAlertsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const Scaffold(
+            body: Stack(
+              children: [
+                Center(child: Text('Body')),
+                RadialNavOverlay(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    platformCalls.clear();
+    tickCalls.clear();
+
+    final g2 = await tester.startGesture(const Offset(400, 580));
+    await tester.pump(const Duration(milliseconds: 170));
+    await g2.moveTo(const Offset(304, 445));
+    await tester.pump(const Duration(milliseconds: 40));
+    await g2.up();
+    await tester.pumpAndSettle();
+
+    expect(platformCalls, isEmpty);
+    expect(tickCalls, isEmpty);
+  });
+
+  testWidgets(
+      'DashboardScreen renders hero adaptive session card, telemetry rings, macro bar & alerts',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      name: 'Alex',
+      heightCm: 178,
+      weightKg: 79.4,
+      age: 27,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.cut,
+      bodyTypePreset: BodyTypePreset.vTaper,
+      timelinePreference: TimelinePreference.sustainable,
+      dietType: DietType.highProtein,
+      currentDailyCalories: 2300,
+      createdDate: start,
+    );
+    final ledgers = [
+      MuscleLedger(
+        muscleGroup: MuscleGroup.shoulders,
+        weekStartDate: start,
+        completedSets: 8,
+        targetSets: 16,
+      ),
+      MuscleLedger(
+        muscleGroup: MuscleGroup.chest,
+        weekStartDate: start,
+        completedSets: 8,
+        targetSets: 16,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          ledgersStreamProvider.overrideWith((ref) => Stream.value(ledgers)),
+          recoverySettingsStreamProvider.overrideWith(
+            (ref) => Stream.value({for (final m in MuscleGroup.values) m: 48}),
+          ),
+          skipAlertsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          plateauAlertsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          dailyStatusesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          weightEntriesStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              WeightEntry(date: start, weightKg: 81.0),
+              WeightEntry(
+                date: start.add(const Duration(days: 7)),
+                weightKg: 79.4,
+              ),
+            ]),
+          ),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const DashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('FitX · Alex'), findsOneWidget);
+    expect(find.text("TODAY'S SESSION"), findsOneWidget);
+    expect(find.text('WEEK VOL'), findsOneWidget);
+    expect(find.text('Start Workout'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('7-DAY WEIGHT TRAJECTORY'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('DAILY FUEL'), findsOneWidget);
+    expect(find.text('CONSISTENCY'), findsOneWidget);
+    expect(find.text('Protein'), findsOneWidget);
+    expect(find.text('Carbs'), findsOneWidget);
+    expect(find.text('Fats'), findsOneWidget);
+    expect(find.text('7-DAY WEIGHT TRAJECTORY'), findsOneWidget);
+  });
+
+  testWidgets(
+      'ProgressTrackerScreen renders segmented tabs, biometric morph & route map/adjustment tabs',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 175,
+      weightKg: 76.0,
+      age: 29,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.recomp,
+      bodyTypePreset: BodyTypePreset.athletic,
+      timelinePreference: TimelinePreference.sustainable,
+      currentDailyCalories: 2450,
+      createdDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          weightEntriesStreamProvider.overrideWith(
+            (ref) => Stream.value([WeightEntry(date: start, weightKg: 77.2)]),
+          ),
+          measurementsStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              MeasurementEntry(date: start, waistCm: 82, neckCm: 38),
+            ]),
+          ),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          checkpointsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          adjustmentsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const ProgressTrackerScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Progress'), findsOneWidget);
+    expect(find.text('Metrics'), findsOneWidget);
+    expect(find.text('Route Map'), findsOneWidget);
+    expect(find.text('Adjustments'), findsOneWidget);
+    expect(find.textContaining('Deterministic vector'), findsOneWidget);
+
+    await tester.tap(find.text('Route Map'));
+    await tester.pumpAndSettle();
+    expect(find.text('TRANSFORMATION ROUTE'), findsOneWidget);
+
+    await tester.tap(find.text('Adjustments'));
+    await tester.pumpAndSettle();
+    expect(find.text('FEEDBACK-LOOP CONTROLLER'), findsOneWidget);
+  });
+
+  testWidgets('SettingsScreen exposes radial vibration and tick sound switches',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 175,
+      weightKg: 76.0,
+      age: 29,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.maintain,
+      bodyTypePreset: BodyTypePreset.athletic,
+      timelinePreference: TimelinePreference.sustainable,
+      currentDailyCalories: 2450,
+      createdDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          recoverySettingsStreamProvider
+              .overrideWith((ref) => Stream.value(const {})),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Radial Vibration (Haptics)'), findsOneWidget);
+    expect(find.text('Radial Tick Sound'), findsOneWidget);
   });
 }

@@ -137,6 +137,46 @@ class SettingsScreen extends ConsumerWidget {
               }).toList(),
             ),
           ),
+          const SizedBox(height: 10),
+          FitxCard(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Radial Vibration (Haptics)',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Tactile pulse on radial hold & moving across icons',
+                    style: TextStyle(
+                      color: FitxColors.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  value: profile.radialHapticsEnabled,
+                  onChanged: repo.updateRadialHapticsEnabled,
+                ),
+                const Divider(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Radial Tick Sound',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Mechanical tick audio when sliding from icon to icon',
+                    style: TextStyle(
+                      color: FitxColors.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  value: profile.radialSoundEnabled,
+                  onChanged: repo.updateRadialSoundEnabled,
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 18),
 
           const SectionLabel('Diet Type (Food-Source Guidance)'),
@@ -242,11 +282,11 @@ class SettingsScreen extends ConsumerWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
-                    'Notifications & Gesture Haptics',
+                    'Local Notifications',
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Local offline reminders & radial nav haptic feedback',
+                    'Offline workout, plateau & recovery alerts',
                     style: TextStyle(
                       color: FitxColors.textMuted,
                       fontSize: 11.5,

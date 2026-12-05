@@ -95,6 +95,26 @@ class $UserProfileRowsTable extends UserProfileRows
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('standard'));
+  static const VerificationMeta _radialHapticsEnabledMeta =
+      const VerificationMeta('radialHapticsEnabled');
+  @override
+  late final GeneratedColumn<bool> radialHapticsEnabled = GeneratedColumn<bool>(
+      'radial_haptics_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("radial_haptics_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _radialSoundEnabledMeta =
+      const VerificationMeta('radialSoundEnabled');
+  @override
+  late final GeneratedColumn<bool> radialSoundEnabled = GeneratedColumn<bool>(
+      'radial_sound_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("radial_sound_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -110,7 +130,9 @@ class $UserProfileRowsTable extends UserProfileRows
         unitPreference,
         startDate,
         notificationsEnabled,
-        navStyle
+        navStyle,
+        radialHapticsEnabled,
+        radialSoundEnabled
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -211,6 +233,18 @@ class $UserProfileRowsTable extends UserProfileRows
       context.handle(_navStyleMeta,
           navStyle.isAcceptableOrUnknown(data['nav_style']!, _navStyleMeta));
     }
+    if (data.containsKey('radial_haptics_enabled')) {
+      context.handle(
+          _radialHapticsEnabledMeta,
+          radialHapticsEnabled.isAcceptableOrUnknown(
+              data['radial_haptics_enabled']!, _radialHapticsEnabledMeta));
+    }
+    if (data.containsKey('radial_sound_enabled')) {
+      context.handle(
+          _radialSoundEnabledMeta,
+          radialSoundEnabled.isAcceptableOrUnknown(
+              data['radial_sound_enabled']!, _radialSoundEnabledMeta));
+    }
     return context;
   }
 
@@ -248,6 +282,10 @@ class $UserProfileRowsTable extends UserProfileRows
           DriftSqlType.bool, data['${effectivePrefix}notifications_enabled'])!,
       navStyle: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}nav_style'])!,
+      radialHapticsEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}radial_haptics_enabled'])!,
+      radialSoundEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}radial_sound_enabled'])!,
     );
   }
 
@@ -272,6 +310,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
   final DateTime startDate;
   final bool notificationsEnabled;
   final String navStyle;
+  final bool radialHapticsEnabled;
+  final bool radialSoundEnabled;
   const UserProfileRow(
       {required this.id,
       this.name,
@@ -286,7 +326,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       required this.unitPreference,
       required this.startDate,
       required this.notificationsEnabled,
-      required this.navStyle});
+      required this.navStyle,
+      required this.radialHapticsEnabled,
+      required this.radialSoundEnabled});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -306,6 +348,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
     map['start_date'] = Variable<DateTime>(startDate);
     map['notifications_enabled'] = Variable<bool>(notificationsEnabled);
     map['nav_style'] = Variable<String>(navStyle);
+    map['radial_haptics_enabled'] = Variable<bool>(radialHapticsEnabled);
+    map['radial_sound_enabled'] = Variable<bool>(radialSoundEnabled);
     return map;
   }
 
@@ -325,6 +369,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       startDate: Value(startDate),
       notificationsEnabled: Value(notificationsEnabled),
       navStyle: Value(navStyle),
+      radialHapticsEnabled: Value(radialHapticsEnabled),
+      radialSoundEnabled: Value(radialSoundEnabled),
     );
   }
 
@@ -348,6 +394,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       notificationsEnabled:
           serializer.fromJson<bool>(json['notificationsEnabled']),
       navStyle: serializer.fromJson<String>(json['navStyle']),
+      radialHapticsEnabled:
+          serializer.fromJson<bool>(json['radialHapticsEnabled']),
+      radialSoundEnabled: serializer.fromJson<bool>(json['radialSoundEnabled']),
     );
   }
   @override
@@ -368,6 +417,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       'startDate': serializer.toJson<DateTime>(startDate),
       'notificationsEnabled': serializer.toJson<bool>(notificationsEnabled),
       'navStyle': serializer.toJson<String>(navStyle),
+      'radialHapticsEnabled': serializer.toJson<bool>(radialHapticsEnabled),
+      'radialSoundEnabled': serializer.toJson<bool>(radialSoundEnabled),
     };
   }
 
@@ -385,7 +436,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           String? unitPreference,
           DateTime? startDate,
           bool? notificationsEnabled,
-          String? navStyle}) =>
+          String? navStyle,
+          bool? radialHapticsEnabled,
+          bool? radialSoundEnabled}) =>
       UserProfileRow(
         id: id ?? this.id,
         name: name.present ? name.value : this.name,
@@ -401,6 +454,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
         startDate: startDate ?? this.startDate,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         navStyle: navStyle ?? this.navStyle,
+        radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
+        radialSoundEnabled: radialSoundEnabled ?? this.radialSoundEnabled,
       );
   UserProfileRow copyWithCompanion(UserProfileRowsCompanion data) {
     return UserProfileRow(
@@ -430,6 +485,12 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           ? data.notificationsEnabled.value
           : this.notificationsEnabled,
       navStyle: data.navStyle.present ? data.navStyle.value : this.navStyle,
+      radialHapticsEnabled: data.radialHapticsEnabled.present
+          ? data.radialHapticsEnabled.value
+          : this.radialHapticsEnabled,
+      radialSoundEnabled: data.radialSoundEnabled.present
+          ? data.radialSoundEnabled.value
+          : this.radialSoundEnabled,
     );
   }
 
@@ -449,7 +510,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           ..write('unitPreference: $unitPreference, ')
           ..write('startDate: $startDate, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
-          ..write('navStyle: $navStyle')
+          ..write('navStyle: $navStyle, ')
+          ..write('radialHapticsEnabled: $radialHapticsEnabled, ')
+          ..write('radialSoundEnabled: $radialSoundEnabled')
           ..write(')'))
         .toString();
   }
@@ -469,7 +532,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       unitPreference,
       startDate,
       notificationsEnabled,
-      navStyle);
+      navStyle,
+      radialHapticsEnabled,
+      radialSoundEnabled);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -487,7 +552,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           other.unitPreference == this.unitPreference &&
           other.startDate == this.startDate &&
           other.notificationsEnabled == this.notificationsEnabled &&
-          other.navStyle == this.navStyle);
+          other.navStyle == this.navStyle &&
+          other.radialHapticsEnabled == this.radialHapticsEnabled &&
+          other.radialSoundEnabled == this.radialSoundEnabled);
 }
 
 class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
@@ -505,6 +572,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
   final Value<DateTime> startDate;
   final Value<bool> notificationsEnabled;
   final Value<String> navStyle;
+  final Value<bool> radialHapticsEnabled;
+  final Value<bool> radialSoundEnabled;
   final Value<int> rowid;
   const UserProfileRowsCompanion({
     this.id = const Value.absent(),
@@ -521,6 +590,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     this.startDate = const Value.absent(),
     this.notificationsEnabled = const Value.absent(),
     this.navStyle = const Value.absent(),
+    this.radialHapticsEnabled = const Value.absent(),
+    this.radialSoundEnabled = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   UserProfileRowsCompanion.insert({
@@ -538,6 +609,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     required DateTime startDate,
     this.notificationsEnabled = const Value.absent(),
     this.navStyle = const Value.absent(),
+    this.radialHapticsEnabled = const Value.absent(),
+    this.radialSoundEnabled = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         heightCm = Value(heightCm),
@@ -565,6 +638,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     Expression<DateTime>? startDate,
     Expression<bool>? notificationsEnabled,
     Expression<String>? navStyle,
+    Expression<bool>? radialHapticsEnabled,
+    Expression<bool>? radialSoundEnabled,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -584,6 +659,10 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
       if (notificationsEnabled != null)
         'notifications_enabled': notificationsEnabled,
       if (navStyle != null) 'nav_style': navStyle,
+      if (radialHapticsEnabled != null)
+        'radial_haptics_enabled': radialHapticsEnabled,
+      if (radialSoundEnabled != null)
+        'radial_sound_enabled': radialSoundEnabled,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -603,6 +682,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
       Value<DateTime>? startDate,
       Value<bool>? notificationsEnabled,
       Value<String>? navStyle,
+      Value<bool>? radialHapticsEnabled,
+      Value<bool>? radialSoundEnabled,
       Value<int>? rowid}) {
     return UserProfileRowsCompanion(
       id: id ?? this.id,
@@ -619,6 +700,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
       startDate: startDate ?? this.startDate,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       navStyle: navStyle ?? this.navStyle,
+      radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
+      radialSoundEnabled: radialSoundEnabled ?? this.radialSoundEnabled,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -668,6 +751,13 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     if (navStyle.present) {
       map['nav_style'] = Variable<String>(navStyle.value);
     }
+    if (radialHapticsEnabled.present) {
+      map['radial_haptics_enabled'] =
+          Variable<bool>(radialHapticsEnabled.value);
+    }
+    if (radialSoundEnabled.present) {
+      map['radial_sound_enabled'] = Variable<bool>(radialSoundEnabled.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -691,6 +781,8 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
           ..write('startDate: $startDate, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('navStyle: $navStyle, ')
+          ..write('radialHapticsEnabled: $radialHapticsEnabled, ')
+          ..write('radialSoundEnabled: $radialSoundEnabled, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6526,6 +6618,8 @@ typedef $$UserProfileRowsTableCreateCompanionBuilder = UserProfileRowsCompanion
   required DateTime startDate,
   Value<bool> notificationsEnabled,
   Value<String> navStyle,
+  Value<bool> radialHapticsEnabled,
+  Value<bool> radialSoundEnabled,
   Value<int> rowid,
 });
 typedef $$UserProfileRowsTableUpdateCompanionBuilder = UserProfileRowsCompanion
@@ -6544,6 +6638,8 @@ typedef $$UserProfileRowsTableUpdateCompanionBuilder = UserProfileRowsCompanion
   Value<DateTime> startDate,
   Value<bool> notificationsEnabled,
   Value<String> navStyle,
+  Value<bool> radialHapticsEnabled,
+  Value<bool> radialSoundEnabled,
   Value<int> rowid,
 });
 
@@ -6602,6 +6698,14 @@ class $$UserProfileRowsTableFilterComposer
 
   ColumnFilters<String> get navStyle => $composableBuilder(
       column: $table.navStyle, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get radialHapticsEnabled => $composableBuilder(
+      column: $table.radialHapticsEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get radialSoundEnabled => $composableBuilder(
+      column: $table.radialSoundEnabled,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$UserProfileRowsTableOrderingComposer
@@ -6660,6 +6764,14 @@ class $$UserProfileRowsTableOrderingComposer
 
   ColumnOrderings<String> get navStyle => $composableBuilder(
       column: $table.navStyle, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get radialHapticsEnabled => $composableBuilder(
+      column: $table.radialHapticsEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get radialSoundEnabled => $composableBuilder(
+      column: $table.radialSoundEnabled,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$UserProfileRowsTableAnnotationComposer
@@ -6712,6 +6824,12 @@ class $$UserProfileRowsTableAnnotationComposer
 
   GeneratedColumn<String> get navStyle =>
       $composableBuilder(column: $table.navStyle, builder: (column) => column);
+
+  GeneratedColumn<bool> get radialHapticsEnabled => $composableBuilder(
+      column: $table.radialHapticsEnabled, builder: (column) => column);
+
+  GeneratedColumn<bool> get radialSoundEnabled => $composableBuilder(
+      column: $table.radialSoundEnabled, builder: (column) => column);
 }
 
 class $$UserProfileRowsTableTableManager extends RootTableManager<
@@ -6755,6 +6873,8 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             Value<DateTime> startDate = const Value.absent(),
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<String> navStyle = const Value.absent(),
+            Value<bool> radialHapticsEnabled = const Value.absent(),
+            Value<bool> radialSoundEnabled = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               UserProfileRowsCompanion(
@@ -6772,6 +6892,8 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             startDate: startDate,
             notificationsEnabled: notificationsEnabled,
             navStyle: navStyle,
+            radialHapticsEnabled: radialHapticsEnabled,
+            radialSoundEnabled: radialSoundEnabled,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -6789,6 +6911,8 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             required DateTime startDate,
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<String> navStyle = const Value.absent(),
+            Value<bool> radialHapticsEnabled = const Value.absent(),
+            Value<bool> radialSoundEnabled = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               UserProfileRowsCompanion.insert(
@@ -6806,6 +6930,8 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             startDate: startDate,
             notificationsEnabled: notificationsEnabled,
             navStyle: navStyle,
+            radialHapticsEnabled: radialHapticsEnabled,
+            radialSoundEnabled: radialSoundEnabled,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
