@@ -1,0 +1,20 @@
+# Dart & Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+pubspec.lock
+
+# Generated Drift code (generated via build_runner)
+# Uncomment if you choose not to commit generated files:
+# *.g.dart
+
+# Android Kotlin cache
+android/.kotlin/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
