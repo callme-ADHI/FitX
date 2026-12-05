@@ -17,9 +17,9 @@ import '../widgets/fitx_components.dart';
 import '../widgets/weight_trend_chart.dart';
 
 /// Screen 3: Dashboard (Home).
-/// Athlete-first flagship layout: rolling 7-day momentum strip, active alerts,
-/// crimson workout centerpiece with live exercise preview, balanced fueling &
-/// adherence bento, and full-width rolling weight curve.
+/// Open obsidian command canvas featuring a giant Chrono Twin-Arc dial,
+/// rolling 7-day momentum strip, active alerts, workout launchpad with live
+/// exercise preview, segmented macro donut ring, and wide weight trajectory.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -73,8 +73,7 @@ class DashboardScreen extends ConsumerWidget {
     final weeklyVolumePct =
         targetSets <= 0 ? 0.0 : (loggedSets / targetSets).clamp(0.0, 1.0);
 
-    final currentWeek =
-        (now.difference(profile.startDate).inDays ~/ 7) + 1;
+    final currentWeek = (now.difference(profile.startDate).inDays ~/ 7) + 1;
     final alertCount = skipAlerts.length + plateauAlerts.length;
 
     final suggested = nextSession?.suggestedMuscles ?? const [];
@@ -86,41 +85,55 @@ class DashboardScreen extends ConsumerWidget {
             .join(' & ');
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 98),
-          children: [
-            // 0. TOP GREETING & QUICK ACTIONS
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+      body: Stack(
+        children: [
+          // Top atmospheric crimson radial spotlight bleeding cleanly into #0A0A0A
+          Positioned(
+            top: -90,
+            left: -40,
+            right: -40,
+            height: 380,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.2),
+                    radius: 0.95,
+                    colors: [
+                      FitxColors.primary.withValues(alpha: 0.22),
+                      FitxColors.primaryVariant.withValues(alpha: 0.08),
+                      FitxColors.background.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 104),
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        profile.name != null ? 'FitX · ${profile.name}' : 'FitX',
-                        style: const TextStyle(
-                          fontSize: 29,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.0,
-                          height: 1.08,
-                          color: FitxColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
+                // 0. TOP GREETING BAR
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: FitxColors.primary,
-                              shape: BoxShape.circle,
+                          Text(
+                            profile.name != null
+                                ? 'FitX · ${profile.name}'
+                                : 'FitX',
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.0,
+                              color: FitxColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(height: 3),
                           Text(
                             'Week $currentWeek · ${goal.goalType.label}',
                             style: const TextStyle(
@@ -131,357 +144,406 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    _CircleActionButton(
+                      tooltip: 'Extra Activity Quick-Log',
+                      icon: Icons.bolt_rounded,
+                      onTap: () => context.go('/log/extra'),
+                    ),
+                    const SizedBox(width: 8),
+                    _CircleActionButton(
+                      tooltip: 'Open Alerts',
+                      icon: Icons.notifications_none_rounded,
+                      badgeCount: alertCount,
+                      onTap: () => context.go('/alerts'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 1. HERO CHRONO DIAL + HAIRLINE TRIO (Borderless focal anchor)
+                Center(
+                  child: FitxChronoDial(
+                    volumeProgress: weeklyVolumePct,
+                    consistencyProgress: consistency,
+                    setsLabel: targetSets > 0
+                        ? '${loggedSets.round()} / ${targetSets.round()} sets'
+                        : '${profile.trainingDaysPerWeek}d / wk plan',
+                    size: 184,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _HairlineStat(
+                          label: 'CONSISTENCY',
+                          value: '${(consistency * 100).round()}%',
+                          accent: consistency >= 0.8
+                              ? FitxColors.success
+                              : FitxColors.secondary,
+                          onTap: () => context.go('/progress'),
+                        ),
+                      ),
+                      const VerticalDivider(
+                        color: FitxColors.borderSubtle,
+                        thickness: 1,
+                        width: 1,
+                        indent: 6,
+                        endIndent: 6,
+                      ),
+                      Expanded(
+                        child: _HairlineStat(
+                          label: 'WEIGHT',
+                          value: UnitConverter.formatWeight(
+                            latestRollingAvg,
+                            profile.unitPreference,
+                          ),
+                          accent: FitxColors.textPrimary,
+                          onTap: () => context.go('/progress'),
+                        ),
+                      ),
+                      const VerticalDivider(
+                        color: FitxColors.borderSubtle,
+                        thickness: 1,
+                        width: 1,
+                        indent: 6,
+                        endIndent: 6,
+                      ),
+                      Expanded(
+                        child: _HairlineStat(
+                          label: 'DAILY FUEL',
+                          value: '${nutrition.target.caloriesKcal.round()}',
+                          unitSuffix: 'kcal',
+                          accent: FitxColors.primary,
+                          onTap: () => context.go('/plan'),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                _CircleActionButton(
-                  tooltip: 'Extra Activity Quick-Log',
-                  icon: Icons.bolt_rounded,
-                  onTap: () => context.go('/log/extra'),
-                ),
-                const SizedBox(width: 8),
-                _CircleActionButton(
-                  tooltip: 'Open Alerts',
-                  icon: Icons.notifications_none_rounded,
-                  badgeCount: alertCount,
-                  onTap: () => context.go('/alerts'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 18),
 
-            // 1. 7-DAY ROLLING MOMENTUM STRIP
-            _RollingWeekStrip(
-              weekStart: weekStart,
-              now: now,
-              statuses: dailyStatuses,
-              consistency: consistency,
-            ),
-            const SizedBox(height: 16),
+                // 2. 7-DAY ROLLING MOMENTUM BARS
+                _RollingMomentumRow(
+                  weekStart: weekStart,
+                  now: now,
+                  statuses: dailyStatuses,
+                ),
+                const SizedBox(height: 18),
 
-            // 2. ACTIVE ALERTS STRIP (Amber secondary reserved strictly for alerts)
-            if (plateauAlerts.isNotEmpty || skipAlerts.isNotEmpty) ...[
-              ...plateauAlerts.map((alert) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _AmberAlertCard(
-                    title: alert.isOvertraining
-                        ? 'Overtraining · ${alert.muscleGroupOrLift}'
-                        : 'Plateau · ${alert.muscleGroupOrLift}',
-                    badge: alert.isOvertraining ? 'Urgent' : 'Deload',
-                    body: alert.notes ??
-                        'Stagnation detected — confirm a 5–7 day active deload.',
-                    trailingAction: TextButton(
-                      onPressed: () => context.go('/alerts'),
-                      child: const Text(
-                        'All alerts',
-                        style: TextStyle(
-                          color: FitxColors.danger,
-                          fontSize: 12,
+                // 3. ACTIVE ALERTS (Amber secondary spine when active)
+                if (plateauAlerts.isNotEmpty || skipAlerts.isNotEmpty) ...[
+                  ...plateauAlerts.map((alert) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _AmberAlertCard(
+                        title: alert.isOvertraining
+                            ? 'Overtraining · ${alert.muscleGroupOrLift}'
+                            : 'Plateau · ${alert.muscleGroupOrLift}',
+                        badge: alert.isOvertraining ? 'Urgent' : 'Deload',
+                        body: alert.notes ??
+                            'Stagnation detected — confirm a 5–7 day active deload.',
+                        trailingAction: TextButton(
+                          onPressed: () => context.go('/alerts'),
+                          child: const Text(
+                            'All alerts',
+                            style: TextStyle(
+                              color: FitxColors.danger,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        actions: Row(
+                          children: [
+                            Expanded(
+                              child: _TonalButton(
+                                label: 'Dismiss',
+                                onTap: () => ref
+                                    .read(repositoryProvider)
+                                    .respondToPlateauAlert(
+                                      alert: alert,
+                                      confirmDeload: false,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: () => ref
+                                    .read(repositoryProvider)
+                                    .respondToPlateauAlert(
+                                      alert: alert,
+                                      confirmDeload: true,
+                                    ),
+                                child: const Text('Apply Deload'),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    actions: Row(
-                      children: [
-                        Expanded(
-                          child: _TonalButton(
-                            label: 'Dismiss',
-                            onTap: () => ref
-                                .read(repositoryProvider)
-                                .respondToPlateauAlert(
-                                  alert: alert,
-                                  confirmDeload: false,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () => ref
-                                .read(repositoryProvider)
-                                .respondToPlateauAlert(
-                                  alert: alert,
-                                  confirmDeload: true,
-                                ),
-                            child: const Text('Apply Deload'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              ...skipAlerts.map((alert) {
-                final isEscalated = alert.severity == SkipAlertSeverity.escalated;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _AmberAlertCard(
-                    onTap: () => context.go('/alerts'),
-                    title: 'Skip Pattern · ${alert.muscleGroup.label}',
-                    badge: alert.severity.label,
-                    body: isEscalated
-                        ? 'Missed ${(alert.missRateLast14Days * 100).round()}% of scheduled opportunities over 14d.'
-                        : 'Missed ${alert.missesLast7Days}× in 7d (${alert.consecutiveMisses} consecutive).',
-                  ),
-                );
-              }),
-              const SizedBox(height: 6),
-            ],
-
-            // 3. HERO WORKOUT CENTERPIECE (With Prescribed Exercise Preview)
-            _WorkoutHeroCard(
-              focusTitle: focusTitle,
-              extraMusclesCount: math.max(0, suggested.length - 2),
-              equipment: equipment,
-              onToggleEquipment: () {
-                final next = equipment == EquipmentContext.gym
-                    ? EquipmentContext.home
-                    : EquipmentContext.gym;
-                ref
-                    .read(sessionEquipmentProvider.notifier)
-                    .selectForSession(next);
-              },
-              loggedSets: loggedSets,
-              targetSets: targetSets,
-              weeklyVolumePct: weeklyVolumePct,
-              exercises: prescribedExercises,
-              unitPreference: profile.unitPreference,
-              onStartWorkout: () => context.go('/log'),
-              onViewPlan: () => context.go('/plan'),
-            ),
-            const SizedBox(height: 14),
-
-            // 4. SPACIOUS 2-CARD BENTO ROW (DAILY FUELING | ADHERENCE & COMPOSITIONS)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 11,
-                    child: _BentoSurface(
-                      onTap: () => context.go('/plan'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'DAILY FUEL',
-                                style: TextStyle(
-                                  color: FitxColors.textMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                              Text(
-                                goal.dietType.label,
-                                style: const TextStyle(
-                                  color: FitxColors.primary,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                '${nutrition.target.caloriesKcal.round()}',
-                                style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.9,
-                                  color: FitxColors.textPrimary,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'kcal',
-                                style: TextStyle(
-                                  color: FitxColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          _CompactMacroBar(
-                            label: 'Protein',
-                            grams: nutrition.target.proteinGrams,
-                            color: FitxColors.primary,
-                            maxGrams: math.max(
-                              nutrition.target.proteinGrams,
-                              math.max(
-                                nutrition.target.carbGrams,
-                                nutrition.target.fatGrams,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          _CompactMacroBar(
-                            label: 'Carbs',
-                            grams: nutrition.target.carbGrams,
-                            color: FitxColors.textSecondary,
-                            maxGrams: math.max(
-                              nutrition.target.proteinGrams,
-                              math.max(
-                                nutrition.target.carbGrams,
-                                nutrition.target.fatGrams,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          _CompactMacroBar(
-                            label: 'Fats',
-                            grams: nutrition.target.fatGrams,
-                            color: FitxColors.secondary,
-                            maxGrams: math.max(
-                              nutrition.target.proteinGrams,
-                              math.max(
-                                nutrition.target.carbGrams,
-                                nutrition.target.fatGrams,
-                              ),
-                            ),
-                          ),
-                        ],
+                    );
+                  }),
+                  ...skipAlerts.map((alert) {
+                    final isEscalated =
+                        alert.severity == SkipAlertSeverity.escalated;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _AmberAlertCard(
+                        onTap: () => context.go('/alerts'),
+                        title: 'Skip Pattern · ${alert.muscleGroup.label}',
+                        badge: alert.severity.label,
+                        body: isEscalated
+                            ? 'Missed ${(alert.missRateLast14Days * 100).round()}% of scheduled opportunities over 14d.'
+                            : 'Missed ${alert.missesLast7Days}× in 7d (${alert.consecutiveMisses} consecutive).',
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 9,
-                    child: _BentoSurface(
-                      onTap: () => context.go('/progress'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                    );
+                  }),
+                  const SizedBox(height: 6),
+                ],
+
+                // 4. WORKOUT LAUNCHPAD CARD (Action Focus + Live Exercises)
+                _WorkoutLaunchpadCard(
+                  focusTitle: focusTitle,
+                  extraMusclesCount: math.max(0, suggested.length - 2),
+                  equipment: equipment,
+                  onToggleEquipment: () {
+                    final next = equipment == EquipmentContext.gym
+                        ? EquipmentContext.home
+                        : EquipmentContext.gym;
+                    ref
+                        .read(sessionEquipmentProvider.notifier)
+                        .selectForSession(next);
+                  },
+                  exercises: prescribedExercises,
+                  unitPreference: profile.unitPreference,
+                  onStartWorkout: () => context.go('/log'),
+                  onViewPlan: () => context.go('/plan'),
+                ),
+                const SizedBox(height: 16),
+
+                // 5. DAILY FUEL DONUT CARD (Macros + Donut Ring)
+                _StudioCard(
+                  onTap: () => context.go('/plan'),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'CONSISTENCY',
+                            'DAILY FUEL',
                             style: TextStyle(
                               color: FitxColors.textMuted,
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          FitxTelemetryRing(
-                            progress: consistency,
-                            centerValue: '${(consistency * 100).round()}%',
-                            caption: '30 DAYS',
-                            accentColor: consistency >= 0.8
-                                ? FitxColors.success
-                                : FitxColors.primary,
-                            size: 80,
-                            strokeWidth: 5.5,
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              latestBf != null
-                                  ? '${latestBf.bodyFatPercent.toStringAsFixed(1)}% BF'
-                                  : '${profile.trainingDaysPerWeek}d / week',
-                              style: const TextStyle(
-                                color: FitxColors.textSecondary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                          Row(
+                            children: [
+                              _SoftPill(
+                                text: goal.dietType.label,
+                                color: FitxColors.primary,
+                                tint: FitxColors.primary.withValues(alpha: 0.14),
                               ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 16,
+                                color: FitxColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          FitxMacroDonutRing(
+                            calories: nutrition.target.caloriesKcal,
+                            proteinGrams: nutrition.target.proteinGrams,
+                            carbGrams: nutrition.target.carbGrams,
+                            fatGrams: nutrition.target.fatGrams,
+                            size: 112,
+                          ),
+                          const SizedBox(width: 18),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _MacroDetailLine(
+                                  label: 'Protein',
+                                  grams: nutrition.target.proteinGrams,
+                                  color: FitxColors.primary,
+                                  note:
+                                      '${nutrition.proteinPerKg.toStringAsFixed(1)} g/kg',
+                                ),
+                                const SizedBox(height: 11),
+                                _MacroDetailLine(
+                                  label: 'Carbs',
+                                  grams: nutrition.target.carbGrams,
+                                  color: FitxColors.textSecondary,
+                                ),
+                                const SizedBox(height: 11),
+                                _MacroDetailLine(
+                                  label: 'Fats',
+                                  grams: nutrition.target.fatGrams,
+                                  color: FitxColors.secondary,
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
+                ),
+                const SizedBox(height: 16),
 
-            // 5. FULL-WIDTH WEIGHT TRAJECTORY CARD (Spacious wide curve)
-            _BentoSurface(
-              onTap: () => context.go('/progress'),
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // 6. FULL-WIDTH WEIGHT TRAJECTORY WAVE CARD
+                _StudioCard(
+                  onTap: () => context.go('/progress'),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '7-DAY WEIGHT TRAJECTORY',
-                        style: TextStyle(
-                          color: FitxColors.textMuted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Biometrics',
+                          const Text(
+                            '7-DAY WEIGHT TRAJECTORY',
                             style: TextStyle(
-                              color: FitxColors.textSecondary,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
+                              color: FitxColors.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                          SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 16,
+                          Row(
+                            children: [
+                              if (latestBf != null) ...[
+                                _SoftPill(
+                                  text:
+                                      '${latestBf.bodyFatPercent.toStringAsFixed(1)}% BF',
+                                  color: FitxColors.secondary,
+                                  tint: FitxColors.secondary
+                                      .withValues(alpha: 0.14),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              const Icon(
+                                Icons.north_east_rounded,
+                                size: 15,
+                                color: FitxColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            UnitConverter.formatWeight(
+                              latestRollingAvg,
+                              profile.unitPreference,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.8,
+                              color: FitxColors.textPrimary,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _SoftPill(
+                            text:
+                                '${weightDelta >= 0 ? '+' : ''}${UnitConverter.formatWeight(weightDelta, profile.unitPreference)} vs start',
                             color: FitxColors.textSecondary,
                           ),
                         ],
                       ),
+                      const SizedBox(height: 14),
+                      WeightSparkline(points: rollingPoints, height: 84),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        UnitConverter.formatWeight(
-                          latestRollingAvg,
-                          profile.unitPreference,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.8,
-                          color: FitxColors.textPrimary,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      _SoftPill(
-                        text:
-                            '${weightDelta >= 0 ? '+' : ''}${UnitConverter.formatWeight(weightDelta, profile.unitPreference)} vs start',
-                        color: FitxColors.textSecondary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  WeightSparkline(points: rollingPoints, height: 82),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HairlineStat extends StatelessWidget {
+  const _HairlineStat({
+    required this.label,
+    required this.value,
+    this.unitSuffix,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String? unitSuffix;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.0,
+                color: FitxColors.textMuted,
               ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: accent,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (unitSuffix != null) ...[
+                  const SizedBox(width: 3),
+                  Text(
+                    unitSuffix!,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: FitxColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -490,18 +552,16 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-class _RollingWeekStrip extends StatelessWidget {
-  const _RollingWeekStrip({
+class _RollingMomentumRow extends StatelessWidget {
+  const _RollingMomentumRow({
     required this.weekStart,
     required this.now,
     required this.statuses,
-    required this.consistency,
   });
 
   final DateTime weekStart;
   final DateTime now;
   final List<DailyMuscleStatus> statuses;
-  final double consistency;
 
   static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -534,88 +594,65 @@ class _RollingWeekStrip extends StatelessWidget {
                 (s) => s.status == DailyMuscleStatusType.partial,
               );
 
-          Color fill;
-          Color border;
-          Color labelColor;
-          Widget inner;
-
+          final Color barColor;
+          final double barHeight;
           if (trained) {
-            fill = FitxColors.primary;
-            border = FitxColors.primary;
-            labelColor = FitxColors.textPrimary;
-            inner = const Icon(
-              Icons.check_rounded,
-              size: 13,
-              color: FitxColors.textPrimary,
-            );
+            barColor = FitxColors.primary;
+            barHeight = 24;
           } else if (partial) {
-            fill = FitxColors.secondary.withValues(alpha: 0.25);
-            border = FitxColors.secondary;
-            labelColor = FitxColors.secondary;
-            inner = Text(
-              '${day.day}',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: FitxColors.secondary,
-              ),
-            );
+            barColor = FitxColors.secondary;
+            barHeight = 16;
           } else if (isToday) {
-            fill = FitxColors.primary.withValues(alpha: 0.14);
-            border = FitxColors.primary;
-            labelColor = FitxColors.textPrimary;
-            inner = Text(
-              '${day.day}',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: FitxColors.textPrimary,
-              ),
-            );
+            barColor = FitxColors.primary.withValues(alpha: 0.35);
+            barHeight = 18;
           } else {
-            fill = Colors.white.withValues(alpha: 0.035);
-            border = Colors.transparent;
-            labelColor = FitxColors.textMuted;
-            inner = Text(
-              '${day.day}',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: FitxColors.textMuted,
-              ),
-            );
+            barColor = Colors.white.withValues(alpha: 0.08);
+            barHeight = 10;
           }
 
-          return Column(
-            children: [
-              Text(
-                _weekdays[(day.weekday - 1).clamp(0, 6)],
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                  color: labelColor,
+          return SizedBox(
+            width: 36,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 28,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: 10,
+                      height: barHeight,
+                      decoration: BoxDecoration(
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(999),
+                        border: isToday && !trained
+                            ? Border.all(color: FitxColors.primary, width: 1.2)
+                            : null,
+                        boxShadow: trained
+                            ? [
+                                BoxShadow(
+                                  color:
+                                      FitxColors.primary.withValues(alpha: 0.4),
+                                  blurRadius: 8,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: fill,
-                  border: Border.all(color: border, width: 1.4),
-                  boxShadow: trained
-                      ? [
-                          BoxShadow(
-                            color: FitxColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 8,
-                          ),
-                        ]
-                      : null,
+                const SizedBox(height: 6),
+                Text(
+                  _weekdays[(day.weekday - 1).clamp(0, 6)],
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                    color: isToday || trained
+                        ? FitxColors.textPrimary
+                        : FitxColors.textMuted,
+                  ),
                 ),
-                child: Center(child: inner),
-              ),
-            ],
+              ],
+            ),
           );
         }),
       ),
@@ -623,15 +660,12 @@ class _RollingWeekStrip extends StatelessWidget {
   }
 }
 
-class _WorkoutHeroCard extends StatelessWidget {
-  const _WorkoutHeroCard({
+class _WorkoutLaunchpadCard extends StatelessWidget {
+  const _WorkoutLaunchpadCard({
     required this.focusTitle,
     required this.extraMusclesCount,
     required this.equipment,
     required this.onToggleEquipment,
-    required this.loggedSets,
-    required this.targetSets,
-    required this.weeklyVolumePct,
     required this.exercises,
     required this.unitPreference,
     required this.onStartWorkout,
@@ -642,9 +676,6 @@ class _WorkoutHeroCard extends StatelessWidget {
   final int extraMusclesCount;
   final EquipmentContext equipment;
   final VoidCallback onToggleEquipment;
-  final double loggedSets;
-  final double targetSets;
-  final double weeklyVolumePct;
   final List<PlannedSessionExercise> exercises;
   final UnitPreference unitPreference;
   final VoidCallback onStartWorkout;
@@ -665,308 +696,255 @@ class _WorkoutHeroCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF281214),
-            Color(0xFF151213),
+            Color(0xFF231113),
+            Color(0xFF151214),
             Color(0xFF101012),
           ],
         ),
         boxShadow: [
           BoxShadow(
             color: FitxColors.primary.withValues(alpha: 0.12),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -36,
-              top: -42,
-              child: IgnorePointer(
-                child: Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        FitxColors.primary.withValues(alpha: 0.25),
-                        FitxColors.primary.withValues(alpha: 0.0),
-                      ],
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "TODAY'S SESSION",
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                      color: FitxColors.textSecondary,
                     ),
                   ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: onToggleEquipment,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            equipment.label,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FitxColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.sync_rounded,
+                            size: 12,
+                            color: FitxColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                extraMusclesCount > 0
+                    ? '$focusTitle +$extraMusclesCount'
+                    : focusTitle,
+                style: const TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                  height: 1.12,
+                  color: FitxColors.textPrimary,
                 ),
               ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "TODAY'S SESSION",
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.3,
-                            color: FitxColors.textSecondary,
-                          ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: onToggleEquipment,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  equipment.label,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: FitxColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.sync_rounded,
-                                  size: 12,
-                                  color: FitxColors.primary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+              const SizedBox(height: 12),
+              if (preview.isEmpty)
+                const Text(
+                  'All rolling 7-day volume targets complete — enjoy active recovery or extra conditioning.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: FitxColors.textSecondary,
+                    height: 1.35,
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.30),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.05),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                extraMusclesCount > 0
-                                    ? '$focusTitle +$extraMusclesCount'
-                                    : focusTitle,
+                  ),
+                  child: Column(
+                    children: preview.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final item = entry.value;
+                      final weightLabel = item.targetWeightKg != null
+                          ? ' · ${UnitConverter.formatWeight(item.targetWeightKg!, unitPreference)}'
+                          : '';
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: idx == preview.length - 1 ? 0 : 9,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 3,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                color: FitxColors.primary,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                item.exercise.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.8,
-                                  height: 1.12,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   color: FitxColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                preview.isEmpty
-                                    ? 'Rolling weekly targets met — rest or light work.'
-                                    : '${loggedSets.round()} of ${targetSets.round()} weekly sets complete',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: FitxColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        FitxTelemetryRing(
-                          progress: weeklyVolumePct,
-                          centerValue: '${(weeklyVolumePct * 100).round()}%',
-                          caption: 'WEEK VOL',
-                          accentColor: FitxColors.primary,
-                          size: 76,
-                          strokeWidth: 5.5,
-                        ),
-                      ],
-                    ),
-                    if (preview.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.28),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.05),
-                          ),
-                        ),
-                        child: Column(
-                          children: preview.asMap().entries.map((entry) {
-                            final idx = entry.key;
-                            final item = entry.value;
-                            final weightLabel = item.targetWeightKg != null
-                                ? ' · ${UnitConverter.formatWeight(item.targetWeightKg!, unitPreference)}'
-                                : '';
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                bottom: idx == preview.length - 1 ? 0 : 9,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 3,
-                                    height: 16,
-                                    decoration: BoxDecoration(
-                                      color: FitxColors.primary,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      item.exercise.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: FitxColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '${item.targetSets}×${item.targetRepsLabel}$weightLabel',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: FitxColors.textSecondary,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: Container(
-                            height: 48,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                      FitxColors.primary.withValues(alpha: 0.30),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
                             ),
-                            child: FilledButton.icon(
-                              onPressed: onStartWorkout,
-                              style: FilledButton.styleFrom(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${item.targetSets}×${item.targetRepsLabel}$weightLabel',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: FitxColors.textSecondary,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
-                              icon:
-                                  const Icon(Icons.play_arrow_rounded, size: 20),
-                              label: const Text('Start Workout'),
                             ),
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 3,
-                          child: _TonalButton(
-                            label: 'Full Plan',
-                            height: 48,
-                            onTap: onViewPlan,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                      );
+                    }).toList(),
+                  ),
                 ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FitxColors.primary.withValues(alpha: 0.32),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: FilledButton.icon(
+                        onPressed: onStartWorkout,
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                        label: const Text('Start Workout'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: _TonalButton(
+                      label: 'Full Plan',
+                      height: 48,
+                      onTap: onViewPlan,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CompactMacroBar extends StatelessWidget {
-  const _CompactMacroBar({
+class _MacroDetailLine extends StatelessWidget {
+  const _MacroDetailLine({
     required this.label,
     required this.grams,
     required this.color,
-    required this.maxGrams,
+    this.note,
   });
 
   final String label;
   final double grams;
   final Color color;
-  final double maxGrams;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
-    final ratio = maxGrams <= 0 ? 0.0 : (grams / maxGrams).clamp(0.08, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: FitxColors.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Text(
-              '${grams.round()}g',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: FitxColors.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: SizedBox(
-            height: 4.5,
-            child: LinearProgressIndicator(
-              value: ratio,
-              backgroundColor: Colors.white.withValues(alpha: 0.06),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: FitxColors.textPrimary,
+          ),
+        ),
+        if (note != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            note!,
+            style: const TextStyle(
+              fontSize: 11,
+              color: FitxColors.textMuted,
             ),
+          ),
+        ],
+        const Spacer(),
+        Text(
+          '${grams.round()}g',
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: FitxColors.textPrimary,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -974,10 +952,10 @@ class _CompactMacroBar extends StatelessWidget {
   }
 }
 
-class _BentoSurface extends StatelessWidget {
-  const _BentoSurface({
+class _StudioCard extends StatelessWidget {
+  const _StudioCard({
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(18),
     this.onTap,
   });
 
@@ -990,7 +968,7 @@ class _BentoSurface extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -1006,7 +984,7 @@ class _BentoSurface extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       ),
@@ -1142,7 +1120,7 @@ class _CircleActionButton extends StatelessWidget {
       child: Material(
         color: const Color(0xFF161618),
         shape: CircleBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

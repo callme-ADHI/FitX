@@ -367,12 +367,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 170));
     await tester.pump(const Duration(milliseconds: 50));
 
-    // Initial hold triggers heavyImpact vibration only.
+    // Initial hold triggers heavyImpact vibration and pre-warms audio stream (no tick yet).
     expect(
       platformCalls.where((c) => c.method == 'HapticFeedback.vibrate').length,
       equals(1),
     );
-    expect(tickCalls, isEmpty);
+    expect(tickCalls.where((c) => c.method == 'warmUp').length, equals(1));
+    expect(tickCalls.where((c) => c.method == 'playTick'), isEmpty);
 
     // Move to PLAN (~230 deg) then straight UP (~270 deg -> PROGRESS)
     await g1.moveTo(const Offset(304, 445));
@@ -521,8 +522,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('FitX · Alex'), findsOneWidget);
+    expect(find.text('WEEKLY DRIVE'), findsOneWidget);
+    expect(find.text('CONSISTENCY'), findsOneWidget);
     expect(find.text("TODAY'S SESSION"), findsOneWidget);
-    expect(find.text('WEEK VOL'), findsOneWidget);
     expect(find.text('Start Workout'), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -530,8 +532,7 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('DAILY FUEL'), findsOneWidget);
-    expect(find.text('CONSISTENCY'), findsOneWidget);
+    expect(find.text('DAILY FUEL'), findsWidgets);
     expect(find.text('Protein'), findsOneWidget);
     expect(find.text('Carbs'), findsOneWidget);
     expect(find.text('Fats'), findsOneWidget);

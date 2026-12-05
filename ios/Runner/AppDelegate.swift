@@ -22,10 +22,16 @@ import UIKit
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
     channel.setMethodCallHandler { [weak self] call, result in
-      if call.method == "playTick" {
+      switch call.method {
+      case "warmUp":
+        self?.tickPlayer?.prepareToPlay()
+        result(nil)
+      case "playTick":
         self?.playTick()
         result(nil)
-      } else {
+      case "coolDown":
+        result(nil)
+      default:
         result(FlutterMethodNotImplemented)
       }
     }

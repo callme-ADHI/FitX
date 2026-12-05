@@ -491,6 +491,328 @@ class FitxMacroBar extends StatelessWidget {
   }
 }
 
+/// Precision twin-arc chronograph dial: outer crimson arc shows weekly volume
+/// completion; inner arc shows 30-day consistency adherence with watch tick marks.
+class FitxChronoDial extends StatelessWidget {
+  const FitxChronoDial({
+    super.key,
+    required this.volumeProgress,
+    required this.consistencyProgress,
+    required this.setsLabel,
+    this.size = 176,
+  });
+
+  final double volumeProgress;
+  final double consistencyProgress;
+  final String setsLabel;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final volPct = (volumeProgress.clamp(0.0, 1.0) * 100).round();
+    final consistencyColor = consistencyProgress >= 0.8
+        ? FitxColors.success
+        : FitxColors.secondary;
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _ChronoDialPainter(
+          volumeProgress: volumeProgress.clamp(0.0, 1.0),
+          consistencyProgress: consistencyProgress.clamp(0.0, 1.0),
+          consistencyColor: consistencyColor,
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'WEEKLY DRIVE',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.35,
+                    color: FitxColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$volPct%',
+                  style: TextStyle(
+                    fontSize: size * 0.215,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.4,
+                    height: 1.05,
+                    color: FitxColors.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    setsLabel,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: FitxColors.textSecondary,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChronoDialPainter extends CustomPainter {
+  const _ChronoDialPainter({
+    required this.volumeProgress,
+    required this.consistencyProgress,
+    required this.consistencyColor,
+  });
+
+  final double volumeProgress;
+  final double consistencyProgress;
+  final Color consistencyColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const startDeg = 135.0;
+    const sweepDeg = 270.0;
+    const startRad = startDeg * math.pi / 180.0;
+    const sweepRad = sweepDeg * math.pi / 180.0;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final outerRadius = (math.min(size.width, size.height) / 2) - 10;
+    final outerRect = Rect.fromCircle(center: center, radius: outerRadius);
+
+    // Subtle bezel perimeter ticks
+    const tickCount = 30;
+    for (var i = 0; i <= tickCount; i++) {
+      final frac = i / tickCount;
+      final angle = startRad + frac * sweepRad;
+      final isMajor = i % 5 == 0;
+      final rIn = outerRadius + (isMajor ? 2.5 : 4.0);
+      final rOut = outerRadius + 8.5;
+      final tickPaint = Paint()
+        ..color = isMajor
+            ? FitxColors.textMuted.withValues(alpha: 0.75)
+            : FitxColors.border
+        ..strokeWidth = isMajor ? 1.5 : 1.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(
+          center.dx + rIn * math.cos(angle),
+          center.dy + rIn * math.sin(angle),
+        ),
+        Offset(
+          center.dx + rOut * math.cos(angle),
+          center.dy + rOut * math.sin(angle),
+        ),
+        tickPaint,
+      );
+    }
+
+    // Outer track & active crimson sweep
+    final outerTrack = Paint()
+      ..color = const Color(0xFF1F1F23)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(outerRect, startRad, sweepRad, false, outerTrack);
+
+    if (volumeProgress > 0) {
+      final activeSweep = sweepRad * volumeProgress;
+      final outerGlow = Paint()
+        ..color = FitxColors.primary.withValues(alpha: 0.20)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 15.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(outerRect, startRad, activeSweep, false, outerGlow);
+
+      final outerActive = Paint()
+        ..shader = const SweepGradient(
+          startAngle: startRad,
+          endAngle: startRad + sweepRad,
+          colors: [
+            FitxColors.primaryVariant,
+            FitxColors.primary,
+            Color(0xFFD64545),
+          ],
+        ).createShader(outerRect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(outerRect, startRad, activeSweep, false, outerActive);
+
+      final tipAngle = startRad + activeSweep;
+      final tip = Offset(
+        center.dx + outerRadius * math.cos(tipAngle),
+        center.dy + outerRadius * math.sin(tipAngle),
+      );
+      canvas.drawCircle(tip, 3.2, Paint()..color = FitxColors.textPrimary);
+    }
+
+    // Inner track & consistency arc
+    final innerRadius = outerRadius - 14.5;
+    final innerRect = Rect.fromCircle(center: center, radius: innerRadius);
+    final innerTrack = Paint()
+      ..color = const Color(0xFF1A1A1E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(innerRect, startRad, sweepRad, false, innerTrack);
+
+    if (consistencyProgress > 0) {
+      final innerActive = Paint()
+        ..color = consistencyColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        innerRect,
+        startRad,
+        sweepRad * consistencyProgress,
+        false,
+        innerActive,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChronoDialPainter oldDelegate) =>
+      oldDelegate.volumeProgress != volumeProgress ||
+      oldDelegate.consistencyProgress != consistencyProgress ||
+      oldDelegate.consistencyColor != consistencyColor;
+}
+
+/// Segmented P/C/F calorie donut ring with crisp gap separation.
+class FitxMacroDonutRing extends StatelessWidget {
+  const FitxMacroDonutRing({
+    super.key,
+    required this.calories,
+    required this.proteinGrams,
+    required this.carbGrams,
+    required this.fatGrams,
+    this.size = 114,
+  });
+
+  final double calories;
+  final double proteinGrams;
+  final double carbGrams;
+  final double fatGrams;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _MacroDonutPainter(
+          proteinKcal: math.max(1.0, proteinGrams * 4),
+          carbKcal: math.max(1.0, carbGrams * 4),
+          fatKcal: math.max(1.0, fatGrams * 9),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${calories.round()}',
+                style: TextStyle(
+                  fontSize: size * 0.21,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                  color: FitxColors.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const Text(
+                'KCAL',
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                  color: FitxColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MacroDonutPainter extends CustomPainter {
+  const _MacroDonutPainter({
+    required this.proteinKcal,
+    required this.carbKcal,
+    required this.fatKcal,
+  });
+
+  final double proteinKcal;
+  final double carbKcal;
+  final double fatKcal;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = proteinKcal + carbKcal + fatKcal;
+    const stroke = 8.5;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final track = Paint()
+      ..color = const Color(0xFF1E1E22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    canvas.drawArc(rect, 0, math.pi * 2, false, track);
+
+    const gapRad = 0.12; // clean visual gap between rounded caps
+    final usable = (math.pi * 2) - (gapRad * 3);
+    final segments = [
+      (share: proteinKcal / total, color: FitxColors.primary),
+      (share: carbKcal / total, color: FitxColors.textSecondary),
+      (share: fatKcal / total, color: FitxColors.secondary),
+    ];
+
+    double cursor = -math.pi / 2 + (gapRad / 2);
+    for (final seg in segments) {
+      final sweep = math.max(0.08, usable * seg.share);
+      final p = Paint()
+        ..color = seg.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(rect, cursor, sweep, false, p);
+      cursor += sweep + gapRad;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MacroDonutPainter oldDelegate) =>
+      oldDelegate.proteinKcal != proteinKcal ||
+      oldDelegate.carbKcal != carbKcal ||
+      oldDelegate.fatKcal != fatKcal;
+}
+
 class _MacroColumn extends StatelessWidget {
   const _MacroColumn({
     required this.label,

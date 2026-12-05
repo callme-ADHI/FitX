@@ -57,6 +57,7 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
   @override
   void dispose() {
     _timerActive = false;
+    RadialTickPlayer.coolDown();
     _ctrl.dispose();
     super.dispose();
   }
@@ -76,11 +77,12 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
           _selectedIndex = -1;
         });
         _ctrl.forward();
-        final hapticsOn =
-            ref.read(profileStreamProvider).valueOrNull?.radialHapticsEnabled ??
-                true;
-        if (hapticsOn) {
+        final profile = ref.read(profileStreamProvider).valueOrNull;
+        if (profile?.radialHapticsEnabled ?? true) {
           HapticFeedback.heavyImpact();
+        }
+        if (profile?.radialSoundEnabled ?? true) {
+          RadialTickPlayer.warmUp();
         }
       }
     });
@@ -152,6 +154,10 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
 
     if (!_active) return;
 
+    if (ref.read(profileStreamProvider).valueOrNull?.radialSoundEnabled ??
+        true) {
+      RadialTickPlayer.coolDown();
+    }
     if (_selectedIndex != -1) {
       ref.read(pageIndexProvider.notifier).state = _selectedIndex;
     }
