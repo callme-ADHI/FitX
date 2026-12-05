@@ -13,7 +13,12 @@ import '../../core/audio/radial_tick_player.dart';
 /// 80px zone, 160° arc, drag-angle selection, haptics, arc animation),
 /// populated with FitX's 6 top-level destinations and wired to FitX's providers.
 class RadialNavOverlay extends ConsumerStatefulWidget {
-  const RadialNavOverlay({super.key});
+  const RadialNavOverlay({
+    super.key,
+    this.onDestinationSelected,
+  });
+
+  final ValueChanged<int>? onDestinationSelected;
 
   @override
   ConsumerState<RadialNavOverlay> createState() => _RadialNavOverlayState();
@@ -159,7 +164,9 @@ class _RadialNavOverlayState extends ConsumerState<RadialNavOverlay>
       RadialTickPlayer.coolDown();
     }
     if (_selectedIndex != -1) {
-      ref.read(pageIndexProvider.notifier).state = _selectedIndex;
+      final targetIndex = _selectedIndex;
+      ref.read(pageIndexProvider.notifier).state = targetIndex;
+      widget.onDestinationSelected?.call(targetIndex);
     }
 
     _ctrl.reverse().then((_) {

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fitx/app/providers.dart';
+import 'package:fitx/app/router.dart';
 import 'package:fitx/app/theme.dart';
 import 'package:fitx/core/audio/radial_tick_player.dart';
+import 'package:fitx/data/repositories/fitx_repository.dart';
 import 'package:fitx/domain/models/entities.dart';
 import 'package:fitx/domain/models/enums.dart';
 import 'package:fitx/presentation/screens/alerts_screen.dart';
@@ -653,4 +655,224 @@ void main() {
     expect(find.text('Radial Vibration (Haptics)'), findsOneWidget);
     expect(find.text('Radial Tick Sound'), findsOneWidget);
   });
+
+  testWidgets(
+      'Home shortcut -> non-Home tab -> Radial Nav HOME icon returns to Home',
+      (WidgetTester tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(RadialTickPlayer.channel, (_) async => null);
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(RadialTickPlayer.channel, null);
+    });
+
+    await tester.pumpWidget(_buildRouterHarness());
+    await tester.pumpAndSettle();
+
+    expect(find.text('FitX · Alex'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    expect(container.read(pageIndexProvider), equals(0));
+
+    // Tap Home's "Start Workout" shortcut -> jumps to /log without touching Radial Nav.
+    await tester.scrollUntilVisible(
+      find.text('Start Workout'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Start Workout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Workout Logger'), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+    expect(container.read(pageIndexProvider), equals(2));
+
+    // Hold bottom trigger zone, drag to HOME (arc index 0 -> left-most slot), release.
+    final gesture = await tester.startGesture(const Offset(400, 580));
+    await tester.pump(const Duration(milliseconds: 170));
+    await gesture.moveTo(const Offset(244, 493));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.text('HOME'), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(find.text('Start Workout'), findsOneWidget);
+    expect(find.text('Workout Logger'), findsNothing);
+    expect(container.read(pageIndexProvider), equals(0));
+
+    // Scroll back to header and test Alerts bell shortcut on Home -> /alerts -> Radial HOME icon.
+    await tester.scrollUntilVisible(
+      find.text('FitX · Alex'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open Alerts'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No active plateau, overtraining, or skip alerts right now.'),
+        findsOneWidget);
+    expect(find.byType(DashboardScreen), findsNothing);
+    expect(container.read(pageIndexProvider), equals(4));
+
+    final gesture2 = await tester.startGesture(const Offset(400, 580));
+    await tester.pump(const Duration(milliseconds: 170));
+    await gesture2.moveTo(const Offset(244, 493));
+    await tester.pump(const Duration(milliseconds: 40));
+    await gesture2.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(find.text('FitX · Alex'), findsOneWidget);
+    expect(container.read(pageIndexProvider), equals(0));
+  });
+
+  testWidgets(
+      'Home shortcut -> non-Home tab -> system Back returns to Home and preserves nested branch back',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_buildRouterHarness());
+    await tester.pumpAndSettle();
+
+    expect(find.text('FitX · Alex'), findsOneWidget);
+
+    // Shortcut Home -> Progress (/progress)
+    await tester.tap(find.text('CONSISTENCY'));
+    await tester.pumpAndSettle();
+    expect(find.text('Progress'), findsOneWidget);
+
+    // System Back on /progress returns to Home instead of exiting app.
+    final handledFromProgress = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(handledFromProgress, isTrue);
+    expect(find.text('FitX · Alex'), findsOneWidget);
+
+    // Shortcut Home -> Plan (/plan) -> nested What-If Simulator (/plan/simulator)
+    await tester.tap(find.text('DAILY FUEL').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Workout & Nutrition Plan'), findsOneWidget);
+
+    await tester.tap(find.text('What-If'));
+    await tester.pumpAndSettle();
+    expect(find.text('What-If Simulator'), findsOneWidget);
+
+    // First Back pops nested simulator -> /plan; second Back returns to Home.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Workout & Nutrition Plan'), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('FitX · Alex'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Home Extra shortcut opens Quick-Log over root and Back returns directly to Home',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_buildRouterHarness());
+    await tester.pumpAndSettle();
+
+    expect(find.text('FitX · Alex'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Extra Activity Quick-Log'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Extra Activity Quick-Log'), findsOneWidget);
+
+    // Tapping AppBar Back pops directly back to Home, not /log.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FitX · Alex'), findsOneWidget);
+    expect(find.text('Workout Logger'), findsNothing);
+  });
+}
+
+class _FakeFitxRepository extends Fake implements FitxRepository {
+  @override
+  Future<void> runMaintenanceChecks({
+    DateTime? nowOverride,
+    bool forceWeeklyFeedbackCheck = false,
+  }) async {}
+}
+
+Widget _buildRouterHarness({NavStyle navStyle = NavStyle.radial}) {
+  final start = DateTime(2026, 3, 1);
+  final profile = UserProfile(
+    id: 'u1',
+    name: 'Alex',
+    heightCm: 178,
+    weightKg: 79.4,
+    age: 27,
+    sex: Sex.male,
+    activityLevel: ActivityLevel.moderate,
+    experienceLevel: ExperienceLevel.intermediate,
+    trainingDaysPerWeek: 4,
+    equipmentContext: EquipmentContext.gym,
+    unitPreference: UnitPreference.metric,
+    startDate: start,
+    navStyle: navStyle,
+  );
+  final goal = Goal(
+    id: 'g1',
+    userId: 'u1',
+    goalType: GoalType.cut,
+    bodyTypePreset: BodyTypePreset.vTaper,
+    timelinePreference: TimelinePreference.sustainable,
+    dietType: DietType.highProtein,
+    currentDailyCalories: 2300,
+    createdDate: start,
+  );
+  final ledgers = [
+    MuscleLedger(
+      muscleGroup: MuscleGroup.shoulders,
+      weekStartDate: start,
+      completedSets: 8,
+      targetSets: 16,
+    ),
+    MuscleLedger(
+      muscleGroup: MuscleGroup.chest,
+      weekStartDate: start,
+      completedSets: 8,
+      targetSets: 16,
+    ),
+  ];
+
+  return ProviderScope(
+    overrides: [
+      repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+      profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+      goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+      ledgersStreamProvider.overrideWith((ref) => Stream.value(ledgers)),
+      recoverySettingsStreamProvider.overrideWith(
+        (ref) => Stream.value({for (final m in MuscleGroup.values) m: 48}),
+      ),
+      skipAlertsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      plateauAlertsStreamProvider
+          .overrideWith((ref) => Stream.value(const [])),
+      dailyStatusesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      weightEntriesStreamProvider.overrideWith(
+        (ref) => Stream.value([WeightEntry(date: start, weightKg: 79.4)]),
+      ),
+      measurementsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      extraActivitiesStreamProvider
+          .overrideWith((ref) => Stream.value(const [])),
+      checkpointsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      adjustmentsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      nutritionTargetStreamProvider.overrideWith((ref) => Stream.value(null)),
+    ],
+    child: Consumer(
+      builder: (context, ref, _) {
+        return MaterialApp.router(
+          theme: FitxTheme.dark(),
+          routerConfig: ref.watch(goRouterProvider),
+        );
+      },
+    ),
+  );
 }

@@ -78,6 +78,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           isEditMode: state.uri.queryParameters['edit'] == 'true',
         ),
       ),
+      GoRoute(
+        path: '/extra',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ExtraActivityScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return _FitxShellScaffold(navigationShell: navigationShell);
@@ -173,12 +178,47 @@ class _FitxShellScaffold extends ConsumerStatefulWidget {
 class _FitxShellScaffoldState extends ConsumerState<_FitxShellScaffold> {
   bool _maintenanceTriggered = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _schedulePageIndexSync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FitxShellScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.navigationShell.currentIndex !=
+        widget.navigationShell.currentIndex) {
+      _schedulePageIndexSync();
+    }
+  }
+
+  void _schedulePageIndexSync() {
+    final shellIndex = widget.navigationShell.currentIndex;
+    if (ref.read(pageIndexProvider) == shellIndex) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final latestIndex = widget.navigationShell.currentIndex;
+      if (ref.read(pageIndexProvider) != latestIndex) {
+        ref.read(pageIndexProvider.notifier).state = latestIndex;
+      }
+    });
+  }
+
   void _goToBranch(int index) {
     final safeIdx = index.clamp(0, 5);
     widget.navigationShell.goBranch(
       safeIdx,
       initialLocation: safeIdx == widget.navigationShell.currentIndex,
     );
+  }
+
+  void _selectBranch(int index) {
+    final safeIdx = index.clamp(0, 5);
+    _goToBranch(safeIdx);
+    if (ref.read(pageIndexProvider) != safeIdx) {
+      ref.read(pageIndexProvider.notifier).state = safeIdx;
+    }
   }
 
   @override
@@ -222,55 +262,61 @@ class _FitxShellScaffoldState extends ConsumerState<_FitxShellScaffold> {
     final navStyle =
         profileAsync.valueOrNull?.navStyle ?? NavStyle.standard;
     final isRadial = navStyle == NavStyle.radial;
+    final currentIndex = widget.navigationShell.currentIndex;
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(child: widget.navigationShell),
-          if (isRadial) ...[
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: MediaQuery.of(context).padding.bottom + 8,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: FitxColors.surface.withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: FitxColors.border),
-                    ),
-                    child: const Text(
-                      'HOLD & DRAG BOTTOM TO NAVIGATE',
-                      style: TextStyle(
-                        color: FitxColors.textMuted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
+    return PopScope(
+      canPop: currentIndex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && widget.navigationShell.currentIndex != 0) {
+          _selectBranch(0);
+        }
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(child: widget.navigationShell),
+            if (isRadial) ...[
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: MediaQuery.of(context).padding.bottom + 8,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: FitxColors.surface.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: FitxColors.border),
+                      ),
+                      child: const Text(
+                        'HOLD & DRAG BOTTOM TO NAVIGATE',
+                        style: TextStyle(
+                          color: FitxColors.textMuted,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const RadialNavOverlay(),
+              RadialNavOverlay(onDestinationSelected: _selectBranch),
+            ],
           ],
-        ],
+        ),
+        bottomNavigationBar: isRadial
+            ? null
+            : FitxBottomNavBar(
+                currentIndex: currentIndex,
+                activeAlertCount: alertCount,
+                onTap: _selectBranch,
+              ),
       ),
-      bottomNavigationBar: isRadial
-          ? null
-          : FitxBottomNavBar(
-              currentIndex: widget.navigationShell.currentIndex,
-              activeAlertCount: alertCount,
-              onTap: (index) {
-                ref.read(pageIndexProvider.notifier).state = index;
-                _goToBranch(index);
-              },
-            ),
     );
   }
 }

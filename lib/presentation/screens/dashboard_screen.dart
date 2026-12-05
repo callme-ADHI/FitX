@@ -148,7 +148,7 @@ class DashboardScreen extends ConsumerWidget {
                     _CircleActionButton(
                       tooltip: 'Extra Activity Quick-Log',
                       icon: Icons.bolt_rounded,
-                      onTap: () => context.go('/log/extra'),
+                      onTap: () => context.push('/extra'),
                     ),
                     const SizedBox(width: 8),
                     _CircleActionButton(
