@@ -211,6 +211,20 @@ class FitxRepository {
     return rows.map(_mapCardioSession).toList();
   }
 
+  Stream<List<FlexibilityLog>> watchFlexibilityLogs() {
+    return (db.select(db.flexibilityLogRows)
+          ..orderBy([(t) => OrderingTerm.desc(t.date)]))
+        .watch()
+        .map((rows) => rows.map(_mapFlexibilityLog).toList());
+  }
+
+  Future<List<FlexibilityLog>> getFlexibilityLogs() async {
+    final rows = await (db.select(db.flexibilityLogRows)
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+        .get();
+    return rows.map(_mapFlexibilityLog).toList();
+  }
+
   Stream<List<SessionLog>> watchSessions() {
     return (db.select(db.workoutSessionRows)
           ..orderBy([(t) => OrderingTerm.desc(t.date)]))
@@ -393,6 +407,7 @@ class FitxRepository {
                 projectedWeightKg: c.projectedWeightKg,
                 projectedKeyLift: Value(c.projectedKeyLift),
                 isMaintenanceBreak: Value(c.isMaintenanceBreak),
+                isDeload: Value(c.isDeload),
                 phaseLabel: c.phaseLabel,
               ),
             )
@@ -809,6 +824,37 @@ class FitxRepository {
     });
 
     return spikeCheck;
+  }
+
+  /// Persists passive/active/PNF stretch logs (typically post-workout when warm).
+  Future<void> logFlexibilityEntries(
+    List<
+            ({
+              MuscleGroup muscleGroup,
+              int durationSeconds,
+              FlexibilityTechnique technique,
+            })>
+        entries, {
+    DateTime? date,
+  }) async {
+    if (entries.isEmpty) return;
+    final when = date ?? DateTime.now();
+    await db.batch((batch) {
+      for (var i = 0; i < entries.length; i++) {
+        final item = entries[i];
+        if (item.durationSeconds <= 0) continue;
+        batch.insert(
+          db.flexibilityLogRows,
+          FlexibilityLogRowsCompanion.insert(
+            id: 'flex_${item.muscleGroup.name}_${when.millisecondsSinceEpoch}_$i',
+            date: when,
+            muscleGroup: item.muscleGroup.name,
+            durationSeconds: item.durationSeconds,
+            technique: item.technique.name,
+          ),
+        );
+      }
+    });
   }
 
   /// Confirms or dismisses a PlateauAlert. On confirm, applies an active deload
@@ -1298,6 +1344,7 @@ class FitxRepository {
         projectedWeightKg: row.projectedWeightKg,
         projectedKeyLift: row.projectedKeyLift,
         isMaintenanceBreak: row.isMaintenanceBreak,
+        isDeload: row.isDeload,
         phaseLabel: row.phaseLabel,
       );
 
@@ -1340,5 +1387,13 @@ class FitxRepository {
         intensityZone: CardioIntensityZone.values.byName(row.intensityZone),
         estimatedCaloriesBurned: row.estimatedCaloriesBurned,
         notes: row.notes,
+      );
+
+  FlexibilityLog _mapFlexibilityLog(FlexibilityLogRow row) => FlexibilityLog(
+        id: row.id,
+        date: row.date,
+        muscleGroup: MuscleGroup.values.byName(row.muscleGroup),
+        durationSeconds: row.durationSeconds,
+        technique: FlexibilityTechnique.values.byName(row.technique),
       );
 }

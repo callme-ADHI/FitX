@@ -4456,6 +4456,323 @@ class CardioSessionRowsCompanion extends UpdateCompanion<CardioSessionRow> {
   }
 }
 
+class $FlexibilityLogRowsTable extends FlexibilityLogRows
+    with TableInfo<$FlexibilityLogRowsTable, FlexibilityLogRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FlexibilityLogRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+      'date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _muscleGroupMeta =
+      const VerificationMeta('muscleGroup');
+  @override
+  late final GeneratedColumn<String> muscleGroup = GeneratedColumn<String>(
+      'muscle_group', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _durationSecondsMeta =
+      const VerificationMeta('durationSeconds');
+  @override
+  late final GeneratedColumn<int> durationSeconds = GeneratedColumn<int>(
+      'duration_seconds', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _techniqueMeta =
+      const VerificationMeta('technique');
+  @override
+  late final GeneratedColumn<String> technique = GeneratedColumn<String>(
+      'technique', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, date, muscleGroup, durationSeconds, technique];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'flexibility_log_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<FlexibilityLogRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('muscle_group')) {
+      context.handle(
+          _muscleGroupMeta,
+          muscleGroup.isAcceptableOrUnknown(
+              data['muscle_group']!, _muscleGroupMeta));
+    } else if (isInserting) {
+      context.missing(_muscleGroupMeta);
+    }
+    if (data.containsKey('duration_seconds')) {
+      context.handle(
+          _durationSecondsMeta,
+          durationSeconds.isAcceptableOrUnknown(
+              data['duration_seconds']!, _durationSecondsMeta));
+    } else if (isInserting) {
+      context.missing(_durationSecondsMeta);
+    }
+    if (data.containsKey('technique')) {
+      context.handle(_techniqueMeta,
+          technique.isAcceptableOrUnknown(data['technique']!, _techniqueMeta));
+    } else if (isInserting) {
+      context.missing(_techniqueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FlexibilityLogRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FlexibilityLogRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
+      muscleGroup: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}muscle_group'])!,
+      durationSeconds: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}duration_seconds'])!,
+      technique: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}technique'])!,
+    );
+  }
+
+  @override
+  $FlexibilityLogRowsTable createAlias(String alias) {
+    return $FlexibilityLogRowsTable(attachedDatabase, alias);
+  }
+}
+
+class FlexibilityLogRow extends DataClass
+    implements Insertable<FlexibilityLogRow> {
+  final String id;
+  final DateTime date;
+  final String muscleGroup;
+  final int durationSeconds;
+  final String technique;
+  const FlexibilityLogRow(
+      {required this.id,
+      required this.date,
+      required this.muscleGroup,
+      required this.durationSeconds,
+      required this.technique});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['date'] = Variable<DateTime>(date);
+    map['muscle_group'] = Variable<String>(muscleGroup);
+    map['duration_seconds'] = Variable<int>(durationSeconds);
+    map['technique'] = Variable<String>(technique);
+    return map;
+  }
+
+  FlexibilityLogRowsCompanion toCompanion(bool nullToAbsent) {
+    return FlexibilityLogRowsCompanion(
+      id: Value(id),
+      date: Value(date),
+      muscleGroup: Value(muscleGroup),
+      durationSeconds: Value(durationSeconds),
+      technique: Value(technique),
+    );
+  }
+
+  factory FlexibilityLogRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FlexibilityLogRow(
+      id: serializer.fromJson<String>(json['id']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      muscleGroup: serializer.fromJson<String>(json['muscleGroup']),
+      durationSeconds: serializer.fromJson<int>(json['durationSeconds']),
+      technique: serializer.fromJson<String>(json['technique']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'date': serializer.toJson<DateTime>(date),
+      'muscleGroup': serializer.toJson<String>(muscleGroup),
+      'durationSeconds': serializer.toJson<int>(durationSeconds),
+      'technique': serializer.toJson<String>(technique),
+    };
+  }
+
+  FlexibilityLogRow copyWith(
+          {String? id,
+          DateTime? date,
+          String? muscleGroup,
+          int? durationSeconds,
+          String? technique}) =>
+      FlexibilityLogRow(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        muscleGroup: muscleGroup ?? this.muscleGroup,
+        durationSeconds: durationSeconds ?? this.durationSeconds,
+        technique: technique ?? this.technique,
+      );
+  FlexibilityLogRow copyWithCompanion(FlexibilityLogRowsCompanion data) {
+    return FlexibilityLogRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      muscleGroup:
+          data.muscleGroup.present ? data.muscleGroup.value : this.muscleGroup,
+      durationSeconds: data.durationSeconds.present
+          ? data.durationSeconds.value
+          : this.durationSeconds,
+      technique: data.technique.present ? data.technique.value : this.technique,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FlexibilityLogRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('muscleGroup: $muscleGroup, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('technique: $technique')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, date, muscleGroup, durationSeconds, technique);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FlexibilityLogRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.muscleGroup == this.muscleGroup &&
+          other.durationSeconds == this.durationSeconds &&
+          other.technique == this.technique);
+}
+
+class FlexibilityLogRowsCompanion extends UpdateCompanion<FlexibilityLogRow> {
+  final Value<String> id;
+  final Value<DateTime> date;
+  final Value<String> muscleGroup;
+  final Value<int> durationSeconds;
+  final Value<String> technique;
+  final Value<int> rowid;
+  const FlexibilityLogRowsCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.muscleGroup = const Value.absent(),
+    this.durationSeconds = const Value.absent(),
+    this.technique = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FlexibilityLogRowsCompanion.insert({
+    required String id,
+    required DateTime date,
+    required String muscleGroup,
+    required int durationSeconds,
+    required String technique,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        date = Value(date),
+        muscleGroup = Value(muscleGroup),
+        durationSeconds = Value(durationSeconds),
+        technique = Value(technique);
+  static Insertable<FlexibilityLogRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? date,
+    Expression<String>? muscleGroup,
+    Expression<int>? durationSeconds,
+    Expression<String>? technique,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (muscleGroup != null) 'muscle_group': muscleGroup,
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (technique != null) 'technique': technique,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FlexibilityLogRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<DateTime>? date,
+      Value<String>? muscleGroup,
+      Value<int>? durationSeconds,
+      Value<String>? technique,
+      Value<int>? rowid}) {
+    return FlexibilityLogRowsCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      muscleGroup: muscleGroup ?? this.muscleGroup,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      technique: technique ?? this.technique,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (muscleGroup.present) {
+      map['muscle_group'] = Variable<String>(muscleGroup.value);
+    }
+    if (durationSeconds.present) {
+      map['duration_seconds'] = Variable<int>(durationSeconds.value);
+    }
+    if (technique.present) {
+      map['technique'] = Variable<String>(technique.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FlexibilityLogRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('muscleGroup: $muscleGroup, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('technique: $technique, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AdjustmentLogRowsTable extends AdjustmentLogRows
     with TableInfo<$AdjustmentLogRowsTable, AdjustmentLogRow> {
   @override
@@ -4840,6 +5157,16 @@ class $PlanCheckpointRowsTable extends PlanCheckpointRows
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_maintenance_break" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _isDeloadMeta =
+      const VerificationMeta('isDeload');
+  @override
+  late final GeneratedColumn<bool> isDeload = GeneratedColumn<bool>(
+      'is_deload', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deload" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _phaseLabelMeta =
       const VerificationMeta('phaseLabel');
   @override
@@ -4852,6 +5179,7 @@ class $PlanCheckpointRowsTable extends PlanCheckpointRows
         projectedWeightKg,
         projectedKeyLift,
         isMaintenanceBreak,
+        isDeload,
         phaseLabel
       ];
   @override
@@ -4890,6 +5218,10 @@ class $PlanCheckpointRowsTable extends PlanCheckpointRows
           isMaintenanceBreak.isAcceptableOrUnknown(
               data['is_maintenance_break']!, _isMaintenanceBreakMeta));
     }
+    if (data.containsKey('is_deload')) {
+      context.handle(_isDeloadMeta,
+          isDeload.isAcceptableOrUnknown(data['is_deload']!, _isDeloadMeta));
+    }
     if (data.containsKey('phase_label')) {
       context.handle(
           _phaseLabelMeta,
@@ -4915,6 +5247,8 @@ class $PlanCheckpointRowsTable extends PlanCheckpointRows
           DriftSqlType.double, data['${effectivePrefix}projected_key_lift']),
       isMaintenanceBreak: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}is_maintenance_break'])!,
+      isDeload: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deload'])!,
       phaseLabel: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}phase_label'])!,
     );
@@ -4932,12 +5266,14 @@ class PlanCheckpointRow extends DataClass
   final double projectedWeightKg;
   final double? projectedKeyLift;
   final bool isMaintenanceBreak;
+  final bool isDeload;
   final String phaseLabel;
   const PlanCheckpointRow(
       {required this.weekNumber,
       required this.projectedWeightKg,
       this.projectedKeyLift,
       required this.isMaintenanceBreak,
+      required this.isDeload,
       required this.phaseLabel});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4948,6 +5284,7 @@ class PlanCheckpointRow extends DataClass
       map['projected_key_lift'] = Variable<double>(projectedKeyLift);
     }
     map['is_maintenance_break'] = Variable<bool>(isMaintenanceBreak);
+    map['is_deload'] = Variable<bool>(isDeload);
     map['phase_label'] = Variable<String>(phaseLabel);
     return map;
   }
@@ -4960,6 +5297,7 @@ class PlanCheckpointRow extends DataClass
           ? const Value.absent()
           : Value(projectedKeyLift),
       isMaintenanceBreak: Value(isMaintenanceBreak),
+      isDeload: Value(isDeload),
       phaseLabel: Value(phaseLabel),
     );
   }
@@ -4972,6 +5310,7 @@ class PlanCheckpointRow extends DataClass
       projectedWeightKg: serializer.fromJson<double>(json['projectedWeightKg']),
       projectedKeyLift: serializer.fromJson<double?>(json['projectedKeyLift']),
       isMaintenanceBreak: serializer.fromJson<bool>(json['isMaintenanceBreak']),
+      isDeload: serializer.fromJson<bool>(json['isDeload']),
       phaseLabel: serializer.fromJson<String>(json['phaseLabel']),
     );
   }
@@ -4983,6 +5322,7 @@ class PlanCheckpointRow extends DataClass
       'projectedWeightKg': serializer.toJson<double>(projectedWeightKg),
       'projectedKeyLift': serializer.toJson<double?>(projectedKeyLift),
       'isMaintenanceBreak': serializer.toJson<bool>(isMaintenanceBreak),
+      'isDeload': serializer.toJson<bool>(isDeload),
       'phaseLabel': serializer.toJson<String>(phaseLabel),
     };
   }
@@ -4992,6 +5332,7 @@ class PlanCheckpointRow extends DataClass
           double? projectedWeightKg,
           Value<double?> projectedKeyLift = const Value.absent(),
           bool? isMaintenanceBreak,
+          bool? isDeload,
           String? phaseLabel}) =>
       PlanCheckpointRow(
         weekNumber: weekNumber ?? this.weekNumber,
@@ -5000,6 +5341,7 @@ class PlanCheckpointRow extends DataClass
             ? projectedKeyLift.value
             : this.projectedKeyLift,
         isMaintenanceBreak: isMaintenanceBreak ?? this.isMaintenanceBreak,
+        isDeload: isDeload ?? this.isDeload,
         phaseLabel: phaseLabel ?? this.phaseLabel,
       );
   PlanCheckpointRow copyWithCompanion(PlanCheckpointRowsCompanion data) {
@@ -5015,6 +5357,7 @@ class PlanCheckpointRow extends DataClass
       isMaintenanceBreak: data.isMaintenanceBreak.present
           ? data.isMaintenanceBreak.value
           : this.isMaintenanceBreak,
+      isDeload: data.isDeload.present ? data.isDeload.value : this.isDeload,
       phaseLabel:
           data.phaseLabel.present ? data.phaseLabel.value : this.phaseLabel,
     );
@@ -5027,6 +5370,7 @@ class PlanCheckpointRow extends DataClass
           ..write('projectedWeightKg: $projectedWeightKg, ')
           ..write('projectedKeyLift: $projectedKeyLift, ')
           ..write('isMaintenanceBreak: $isMaintenanceBreak, ')
+          ..write('isDeload: $isDeload, ')
           ..write('phaseLabel: $phaseLabel')
           ..write(')'))
         .toString();
@@ -5034,7 +5378,7 @@ class PlanCheckpointRow extends DataClass
 
   @override
   int get hashCode => Object.hash(weekNumber, projectedWeightKg,
-      projectedKeyLift, isMaintenanceBreak, phaseLabel);
+      projectedKeyLift, isMaintenanceBreak, isDeload, phaseLabel);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5043,6 +5387,7 @@ class PlanCheckpointRow extends DataClass
           other.projectedWeightKg == this.projectedWeightKg &&
           other.projectedKeyLift == this.projectedKeyLift &&
           other.isMaintenanceBreak == this.isMaintenanceBreak &&
+          other.isDeload == this.isDeload &&
           other.phaseLabel == this.phaseLabel);
 }
 
@@ -5051,12 +5396,14 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
   final Value<double> projectedWeightKg;
   final Value<double?> projectedKeyLift;
   final Value<bool> isMaintenanceBreak;
+  final Value<bool> isDeload;
   final Value<String> phaseLabel;
   const PlanCheckpointRowsCompanion({
     this.weekNumber = const Value.absent(),
     this.projectedWeightKg = const Value.absent(),
     this.projectedKeyLift = const Value.absent(),
     this.isMaintenanceBreak = const Value.absent(),
+    this.isDeload = const Value.absent(),
     this.phaseLabel = const Value.absent(),
   });
   PlanCheckpointRowsCompanion.insert({
@@ -5064,6 +5411,7 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
     required double projectedWeightKg,
     this.projectedKeyLift = const Value.absent(),
     this.isMaintenanceBreak = const Value.absent(),
+    this.isDeload = const Value.absent(),
     required String phaseLabel,
   })  : projectedWeightKg = Value(projectedWeightKg),
         phaseLabel = Value(phaseLabel);
@@ -5072,6 +5420,7 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
     Expression<double>? projectedWeightKg,
     Expression<double>? projectedKeyLift,
     Expression<bool>? isMaintenanceBreak,
+    Expression<bool>? isDeload,
     Expression<String>? phaseLabel,
   }) {
     return RawValuesInsertable({
@@ -5080,6 +5429,7 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
       if (projectedKeyLift != null) 'projected_key_lift': projectedKeyLift,
       if (isMaintenanceBreak != null)
         'is_maintenance_break': isMaintenanceBreak,
+      if (isDeload != null) 'is_deload': isDeload,
       if (phaseLabel != null) 'phase_label': phaseLabel,
     });
   }
@@ -5089,12 +5439,14 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
       Value<double>? projectedWeightKg,
       Value<double?>? projectedKeyLift,
       Value<bool>? isMaintenanceBreak,
+      Value<bool>? isDeload,
       Value<String>? phaseLabel}) {
     return PlanCheckpointRowsCompanion(
       weekNumber: weekNumber ?? this.weekNumber,
       projectedWeightKg: projectedWeightKg ?? this.projectedWeightKg,
       projectedKeyLift: projectedKeyLift ?? this.projectedKeyLift,
       isMaintenanceBreak: isMaintenanceBreak ?? this.isMaintenanceBreak,
+      isDeload: isDeload ?? this.isDeload,
       phaseLabel: phaseLabel ?? this.phaseLabel,
     );
   }
@@ -5114,6 +5466,9 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
     if (isMaintenanceBreak.present) {
       map['is_maintenance_break'] = Variable<bool>(isMaintenanceBreak.value);
     }
+    if (isDeload.present) {
+      map['is_deload'] = Variable<bool>(isDeload.value);
+    }
     if (phaseLabel.present) {
       map['phase_label'] = Variable<String>(phaseLabel.value);
     }
@@ -5127,6 +5482,7 @@ class PlanCheckpointRowsCompanion extends UpdateCompanion<PlanCheckpointRow> {
           ..write('projectedWeightKg: $projectedWeightKg, ')
           ..write('projectedKeyLift: $projectedKeyLift, ')
           ..write('isMaintenanceBreak: $isMaintenanceBreak, ')
+          ..write('isDeload: $isDeload, ')
           ..write('phaseLabel: $phaseLabel')
           ..write(')'))
         .toString();
@@ -7122,6 +7478,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ExtraActivityLogRowsTable(this);
   late final $CardioSessionRowsTable cardioSessionRows =
       $CardioSessionRowsTable(this);
+  late final $FlexibilityLogRowsTable flexibilityLogRows =
+      $FlexibilityLogRowsTable(this);
   late final $AdjustmentLogRowsTable adjustmentLogRows =
       $AdjustmentLogRowsTable(this);
   late final $PlanCheckpointRowsTable planCheckpointRows =
@@ -7152,6 +7510,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         loggedSetRows,
         extraActivityLogRows,
         cardioSessionRows,
+        flexibilityLogRows,
         adjustmentLogRows,
         planCheckpointRows,
         weightEntryRows,
@@ -9388,6 +9747,183 @@ typedef $$CardioSessionRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     CardioSessionRow,
     PrefetchHooks Function()>;
+typedef $$FlexibilityLogRowsTableCreateCompanionBuilder
+    = FlexibilityLogRowsCompanion Function({
+  required String id,
+  required DateTime date,
+  required String muscleGroup,
+  required int durationSeconds,
+  required String technique,
+  Value<int> rowid,
+});
+typedef $$FlexibilityLogRowsTableUpdateCompanionBuilder
+    = FlexibilityLogRowsCompanion Function({
+  Value<String> id,
+  Value<DateTime> date,
+  Value<String> muscleGroup,
+  Value<int> durationSeconds,
+  Value<String> technique,
+  Value<int> rowid,
+});
+
+class $$FlexibilityLogRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $FlexibilityLogRowsTable> {
+  $$FlexibilityLogRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get muscleGroup => $composableBuilder(
+      column: $table.muscleGroup, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get technique => $composableBuilder(
+      column: $table.technique, builder: (column) => ColumnFilters(column));
+}
+
+class $$FlexibilityLogRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FlexibilityLogRowsTable> {
+  $$FlexibilityLogRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get muscleGroup => $composableBuilder(
+      column: $table.muscleGroup, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get technique => $composableBuilder(
+      column: $table.technique, builder: (column) => ColumnOrderings(column));
+}
+
+class $$FlexibilityLogRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FlexibilityLogRowsTable> {
+  $$FlexibilityLogRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get muscleGroup => $composableBuilder(
+      column: $table.muscleGroup, builder: (column) => column);
+
+  GeneratedColumn<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds, builder: (column) => column);
+
+  GeneratedColumn<String> get technique =>
+      $composableBuilder(column: $table.technique, builder: (column) => column);
+}
+
+class $$FlexibilityLogRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $FlexibilityLogRowsTable,
+    FlexibilityLogRow,
+    $$FlexibilityLogRowsTableFilterComposer,
+    $$FlexibilityLogRowsTableOrderingComposer,
+    $$FlexibilityLogRowsTableAnnotationComposer,
+    $$FlexibilityLogRowsTableCreateCompanionBuilder,
+    $$FlexibilityLogRowsTableUpdateCompanionBuilder,
+    (
+      FlexibilityLogRow,
+      BaseReferences<_$AppDatabase, $FlexibilityLogRowsTable, FlexibilityLogRow>
+    ),
+    FlexibilityLogRow,
+    PrefetchHooks Function()> {
+  $$FlexibilityLogRowsTableTableManager(
+      _$AppDatabase db, $FlexibilityLogRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FlexibilityLogRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FlexibilityLogRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FlexibilityLogRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<DateTime> date = const Value.absent(),
+            Value<String> muscleGroup = const Value.absent(),
+            Value<int> durationSeconds = const Value.absent(),
+            Value<String> technique = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              FlexibilityLogRowsCompanion(
+            id: id,
+            date: date,
+            muscleGroup: muscleGroup,
+            durationSeconds: durationSeconds,
+            technique: technique,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required DateTime date,
+            required String muscleGroup,
+            required int durationSeconds,
+            required String technique,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              FlexibilityLogRowsCompanion.insert(
+            id: id,
+            date: date,
+            muscleGroup: muscleGroup,
+            durationSeconds: durationSeconds,
+            technique: technique,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$FlexibilityLogRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $FlexibilityLogRowsTable,
+    FlexibilityLogRow,
+    $$FlexibilityLogRowsTableFilterComposer,
+    $$FlexibilityLogRowsTableOrderingComposer,
+    $$FlexibilityLogRowsTableAnnotationComposer,
+    $$FlexibilityLogRowsTableCreateCompanionBuilder,
+    $$FlexibilityLogRowsTableUpdateCompanionBuilder,
+    (
+      FlexibilityLogRow,
+      BaseReferences<_$AppDatabase, $FlexibilityLogRowsTable, FlexibilityLogRow>
+    ),
+    FlexibilityLogRow,
+    PrefetchHooks Function()>;
 typedef $$AdjustmentLogRowsTableCreateCompanionBuilder
     = AdjustmentLogRowsCompanion Function({
   required String id,
@@ -9586,6 +10122,7 @@ typedef $$PlanCheckpointRowsTableCreateCompanionBuilder
   required double projectedWeightKg,
   Value<double?> projectedKeyLift,
   Value<bool> isMaintenanceBreak,
+  Value<bool> isDeload,
   required String phaseLabel,
 });
 typedef $$PlanCheckpointRowsTableUpdateCompanionBuilder
@@ -9594,6 +10131,7 @@ typedef $$PlanCheckpointRowsTableUpdateCompanionBuilder
   Value<double> projectedWeightKg,
   Value<double?> projectedKeyLift,
   Value<bool> isMaintenanceBreak,
+  Value<bool> isDeload,
   Value<String> phaseLabel,
 });
 
@@ -9620,6 +10158,9 @@ class $$PlanCheckpointRowsTableFilterComposer
   ColumnFilters<bool> get isMaintenanceBreak => $composableBuilder(
       column: $table.isMaintenanceBreak,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeload => $composableBuilder(
+      column: $table.isDeload, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get phaseLabel => $composableBuilder(
       column: $table.phaseLabel, builder: (column) => ColumnFilters(column));
@@ -9649,6 +10190,9 @@ class $$PlanCheckpointRowsTableOrderingComposer
       column: $table.isMaintenanceBreak,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeload => $composableBuilder(
+      column: $table.isDeload, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get phaseLabel => $composableBuilder(
       column: $table.phaseLabel, builder: (column) => ColumnOrderings(column));
 }
@@ -9673,6 +10217,9 @@ class $$PlanCheckpointRowsTableAnnotationComposer
 
   GeneratedColumn<bool> get isMaintenanceBreak => $composableBuilder(
       column: $table.isMaintenanceBreak, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeload =>
+      $composableBuilder(column: $table.isDeload, builder: (column) => column);
 
   GeneratedColumn<String> get phaseLabel => $composableBuilder(
       column: $table.phaseLabel, builder: (column) => column);
@@ -9710,6 +10257,7 @@ class $$PlanCheckpointRowsTableTableManager extends RootTableManager<
             Value<double> projectedWeightKg = const Value.absent(),
             Value<double?> projectedKeyLift = const Value.absent(),
             Value<bool> isMaintenanceBreak = const Value.absent(),
+            Value<bool> isDeload = const Value.absent(),
             Value<String> phaseLabel = const Value.absent(),
           }) =>
               PlanCheckpointRowsCompanion(
@@ -9717,6 +10265,7 @@ class $$PlanCheckpointRowsTableTableManager extends RootTableManager<
             projectedWeightKg: projectedWeightKg,
             projectedKeyLift: projectedKeyLift,
             isMaintenanceBreak: isMaintenanceBreak,
+            isDeload: isDeload,
             phaseLabel: phaseLabel,
           ),
           createCompanionCallback: ({
@@ -9724,6 +10273,7 @@ class $$PlanCheckpointRowsTableTableManager extends RootTableManager<
             required double projectedWeightKg,
             Value<double?> projectedKeyLift = const Value.absent(),
             Value<bool> isMaintenanceBreak = const Value.absent(),
+            Value<bool> isDeload = const Value.absent(),
             required String phaseLabel,
           }) =>
               PlanCheckpointRowsCompanion.insert(
@@ -9731,6 +10281,7 @@ class $$PlanCheckpointRowsTableTableManager extends RootTableManager<
             projectedWeightKg: projectedWeightKg,
             projectedKeyLift: projectedKeyLift,
             isMaintenanceBreak: isMaintenanceBreak,
+            isDeload: isDeload,
             phaseLabel: phaseLabel,
           ),
           withReferenceMapper: (p0) => p0
@@ -10871,6 +11422,8 @@ class $AppDatabaseManager {
       $$ExtraActivityLogRowsTableTableManager(_db, _db.extraActivityLogRows);
   $$CardioSessionRowsTableTableManager get cardioSessionRows =>
       $$CardioSessionRowsTableTableManager(_db, _db.cardioSessionRows);
+  $$FlexibilityLogRowsTableTableManager get flexibilityLogRows =>
+      $$FlexibilityLogRowsTableTableManager(_db, _db.flexibilityLogRows);
   $$AdjustmentLogRowsTableTableManager get adjustmentLogRows =>
       $$AdjustmentLogRowsTableTableManager(_db, _db.adjustmentLogRows);
   $$PlanCheckpointRowsTableTableManager get planCheckpointRows =>

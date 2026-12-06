@@ -705,6 +705,7 @@ class PlanCheckpoint {
     required this.projectedWeightKg,
     this.projectedKeyLift,
     this.isMaintenanceBreak = false,
+    this.isDeload = false,
     this.phaseLabel = 'Progress',
   });
 
@@ -712,6 +713,7 @@ class PlanCheckpoint {
   final double projectedWeightKg;
   final double? projectedKeyLift;
   final bool isMaintenanceBreak;
+  final bool isDeload;
   final String phaseLabel;
 
   @override
@@ -722,6 +724,7 @@ class PlanCheckpoint {
           projectedWeightKg == other.projectedWeightKg &&
           projectedKeyLift == other.projectedKeyLift &&
           isMaintenanceBreak == other.isMaintenanceBreak &&
+          isDeload == other.isDeload &&
           phaseLabel == other.phaseLabel;
 
   @override
@@ -730,6 +733,7 @@ class PlanCheckpoint {
         projectedWeightKg,
         projectedKeyLift,
         isMaintenanceBreak,
+        isDeload,
         phaseLabel,
       );
 }
@@ -953,4 +957,71 @@ class CardioSession {
         estimatedCaloriesBurned,
         notes,
       );
+}
+
+@immutable
+class FlexibilityTarget {
+  const FlexibilityTarget({
+    required this.muscleGroup,
+    required this.targetSecondsPerSession,
+    required this.minSessionsPerWeek,
+    required this.maxWeeklySeconds,
+    required this.preferredTechnique,
+  });
+
+  final MuscleGroup muscleGroup;
+  final int targetSecondsPerSession; // 120-240 sec (2-4 min)
+  final int minSessionsPerWeek; // >= 2x/wk
+  final int maxWeeklySeconds; // 600 sec (~10 min/wk hard cap)
+  final FlexibilityTechnique preferredTechnique;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FlexibilityTarget &&
+          muscleGroup == other.muscleGroup &&
+          targetSecondsPerSession == other.targetSecondsPerSession &&
+          minSessionsPerWeek == other.minSessionsPerWeek &&
+          maxWeeklySeconds == other.maxWeeklySeconds &&
+          preferredTechnique == other.preferredTechnique;
+
+  @override
+  int get hashCode => Object.hash(
+        muscleGroup,
+        targetSecondsPerSession,
+        minSessionsPerWeek,
+        maxWeeklySeconds,
+        preferredTechnique,
+      );
+}
+
+@immutable
+class FlexibilityLog {
+  const FlexibilityLog({
+    required this.id,
+    required this.date,
+    required this.muscleGroup,
+    required this.durationSeconds,
+    required this.technique,
+  });
+
+  final String id;
+  final DateTime date;
+  final MuscleGroup muscleGroup;
+  final int durationSeconds;
+  final FlexibilityTechnique technique;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FlexibilityLog &&
+          id == other.id &&
+          date == other.date &&
+          muscleGroup == other.muscleGroup &&
+          durationSeconds == other.durationSeconds &&
+          technique == other.technique;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, date, muscleGroup, durationSeconds, technique);
 }

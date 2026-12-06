@@ -111,7 +111,11 @@ enum GoalType {
   bulk('Muscle Gain (Bulk)', 'Gradual caloric surplus for lean tissue gain'),
   recomp('Recomposition', 'Lose fat and build muscle simultaneously'),
   maintain('Maintain', 'Hold weight & strength at maintenance'),
-  stamina('Stamina & Conditioning', 'Work capacity, endurance & muscular tone');
+  stamina('Stamina & Conditioning', 'Work capacity, endurance & muscular tone'),
+  hybrid(
+    'Hybrid (Muscle + Stamina + Flex)',
+    'Build muscle/V-shape, stamina & flexibility together — slower per-dimension than single-focus',
+  );
 
   const GoalType(this.label, this.subtitle);
   final String label;
@@ -255,14 +259,46 @@ enum CardioActivityType {
   jog('Jogging', 7.0, CardioIntensityZone.moderate),
   run('Running (8–10 km/h)', 9.8, CardioIntensityZone.high),
   fastRun('Running (>10 km/h)', 11.5, CardioIntensityZone.high),
+  cycling('Cycling (Moderate)', 7.5, CardioIntensityZone.moderate, isLowInterference: true),
+  rowing('Rowing', 7.0, CardioIntensityZone.moderate, isLowInterference: true),
+  swimming('Swimming', 8.0, CardioIntensityZone.moderate, isLowInterference: true),
   jumpRope('Jump Rope', 11.0, CardioIntensityZone.high),
   bodyweightHIIT('Bodyweight HIIT Circuit', 8.0, CardioIntensityZone.high),
   stairClimb('Stair Climbing', 8.0, CardioIntensityZone.moderate);
 
-  const CardioActivityType(this.label, this.met, this.defaultZone);
+  const CardioActivityType(
+    this.label,
+    this.met,
+    this.defaultZone, {
+    this.isLowInterference = false,
+  });
   final String label;
   final double met;
   final CardioIntensityZone defaultZone;
+  final bool isLowInterference;
+}
+
+enum FlexibilityTechnique {
+  staticPassive(
+    'Static Passive (Preferred)',
+    'Uses gravity, floor, doorframe, or strap — larger chronic ROM gains',
+  ),
+  staticActive(
+    'Static Active',
+    'Hold end-range using opposing muscles',
+  ),
+  pnf(
+    'PNF',
+    'Contract-relax passive stretching for high ROM gains',
+  ),
+  dynamic(
+    'Dynamic',
+    'Controlled movement warmup (lower chronic ROM gain than static/PNF)',
+  );
+
+  const FlexibilityTechnique(this.label, this.description);
+  final String label;
+  final String description;
 }
 
 enum GoalPriorityLevel {

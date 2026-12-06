@@ -6,6 +6,7 @@ import '../data/seed/exercise_catalog.dart';
 import '../domain/calc/adaptive_scheduler.dart';
 import '../domain/calc/body_metrics_calc.dart';
 import '../domain/calc/cardio_calc.dart';
+import '../domain/calc/flexibility_calc.dart';
 import '../domain/calc/plan_calc.dart';
 import '../domain/calc/volume_calc.dart';
 import '../domain/models/entities.dart';
@@ -91,6 +92,11 @@ final cardioSessionsStreamProvider =
   return ref.watch(repositoryProvider).watchCardioSessions();
 });
 
+final flexibilityLogsStreamProvider =
+    StreamProvider<List<FlexibilityLog>>((ref) {
+  return ref.watch(repositoryProvider).watchFlexibilityLogs();
+});
+
 final cardioLedgerProvider = Provider<CardioLedger?>((ref) {
   final profile = ref.watch(profileStreamProvider).valueOrNull;
   final goal = ref.watch(goalStreamProvider).valueOrNull;
@@ -174,6 +180,21 @@ final effectiveNutritionProvider = Provider<
   );
 });
 
+final flexibilityLedgerProvider = Provider<FlexibilityLedger?>((ref) {
+  final profile = ref.watch(profileStreamProvider).valueOrNull;
+  final goal = ref.watch(goalStreamProvider).valueOrNull;
+  if (profile == null || goal == null) return null;
+  final logs = ref.watch(flexibilityLogsStreamProvider).valueOrNull ?? [];
+  final equipment = ref.watch(effectiveEquipmentContextProvider);
+  return FlexibilityCalc.computeLedger(
+    goalType: goal.goalType,
+    equipmentContext: equipment,
+    userStartDate: profile.startDate,
+    logs: logs,
+    now: DateTime.now(),
+  );
+});
+
 /// Next session recommendation from the dual resistance + cardio scheduler.
 final nextSessionRecommendationProvider =
     Provider<NextSessionRecommendation?>((ref) {
@@ -182,6 +203,9 @@ final nextSessionRecommendationProvider =
   final ledgers = ref.watch(ledgersStreamProvider).valueOrNull;
   final recovery = ref.watch(recoverySettingsStreamProvider).valueOrNull;
   final cardioLedger = ref.watch(cardioLedgerProvider);
+  final cardioSessions =
+      ref.watch(cardioSessionsStreamProvider).valueOrNull ?? [];
+  final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
   if (profile == null ||
       ledgers == null ||
       ledgers.isEmpty ||
@@ -196,6 +220,8 @@ final nextSessionRecommendationProvider =
     now: DateTime.now(),
     goalType: goal?.goalType,
     cardioLedger: cardioLedger,
+    cardioSessions: cardioSessions,
+    sessions: sessions,
   );
 });
 

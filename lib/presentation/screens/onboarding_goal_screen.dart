@@ -291,6 +291,42 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                 ),
               );
             }),
+            if (_goalType == GoalType.hybrid) ...[
+              FitxCard(
+                borderColor: FitxColors.secondary,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Hybrid Framing · Broad Capability',
+                      style: TextStyle(
+                        color: FitxColors.secondary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Trains muscle/V-shape, stamina, and flexibility together — expect steadier, slower progress per dimension than a dedicated cut, bulk, or pure endurance block.',
+                      style: TextStyle(
+                        color: FitxColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Rules: ≤3 cardio sessions/wk (cycling/rowing/swimming preferred), strength first + 6–8h+ (or ≥20m) separation, proactive deloads every 4–6 wks, and required post-workout stretching (2–4 min/muscle, max 10 min/wk).'
+                      '${profile.trainingDaysPerWeek != 5 ? ' Consensus split: 5 training days / 2 rest days (you selected ${profile.trainingDaysPerWeek}d/wk).' : ''}',
+                      style: const TextStyle(
+                        color: FitxColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             const SizedBox(height: 16),
 
             const SectionLabel('Body Type Preset (5 Fixed Volume Tables)'),

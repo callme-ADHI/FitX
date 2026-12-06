@@ -160,6 +160,8 @@ class PlanCheckpointRows extends Table {
   RealColumn get projectedKeyLift => real().nullable()();
   BoolColumn get isMaintenanceBreak =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get isDeload =>
+      boolean().withDefault(const Constant(false))();
   TextColumn get phaseLabel => text()();
 
   @override
@@ -251,6 +253,18 @@ class CardioSessionRows extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('FlexibilityLogRow')
+class FlexibilityLogRows extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get muscleGroup => text()();
+  IntColumn get durationSeconds => integer()();
+  TextColumn get technique => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(tables: [
   UserProfileRows,
   GoalRows,
@@ -262,6 +276,7 @@ class CardioSessionRows extends Table {
   LoggedSetRows,
   ExtraActivityLogRows,
   CardioSessionRows,
+  FlexibilityLogRows,
   AdjustmentLogRows,
   PlanCheckpointRows,
   WeightEntryRows,
@@ -276,7 +291,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'fitx_db'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -310,6 +325,10 @@ class AppDatabase extends _$AppDatabase {
             );
             await m.createTable(cardioSessionRows);
             await _seedInitialData();
+          }
+          if (from < 6) {
+            await m.addColumn(planCheckpointRows, planCheckpointRows.isDeload);
+            await m.createTable(flexibilityLogRows);
           }
         },
       );

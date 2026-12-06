@@ -228,6 +228,8 @@ void main() {
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
           cardioSessionsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
+          flexibilityLogsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           extraActivitiesStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           exercisesStreamProvider
@@ -531,6 +533,8 @@ void main() {
           exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
           cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          flexibilityLogsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           extraActivitiesStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
@@ -907,6 +911,8 @@ void main() {
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
           cardioSessionsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
+          flexibilityLogsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           extraActivitiesStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           checkpointsStreamProvider
@@ -1256,6 +1262,8 @@ void main() {
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
           cardioSessionsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
+          flexibilityLogsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           extraActivitiesStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           checkpointsStreamProvider
@@ -1303,11 +1311,139 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rolling 7-Day Window'), findsOneWidget);
   });
+
+  testWidgets(
+      'OnboardingGoalScreen shows honest Hybrid framing and rules when Hybrid Goal selected',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 178,
+      weightKg: 78,
+      age: 28,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(null)),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const OnboardingGoalScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text(GoalType.hybrid.label),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(GoalType.hybrid.label));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hybrid Framing · Broad Capability'), findsOneWidget);
+    expect(find.textContaining('≤3 cardio sessions/wk'), findsOneWidget);
+    expect(find.textContaining('4–6 wks'), findsOneWidget);
+  });
+
+  testWidgets(
+      'WorkoutSessionScreen surfaces post-workout Flexibility stretch sheet with bodyweight ROM gap and logs stretches',
+      (WidgetTester tester) async {
+    final now = DateTime.now();
+    final fakeRepo = _FakeFitxRepository();
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 175,
+      weightKg: 72,
+      age: 26,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 5,
+      equipmentContext: EquipmentContext.home,
+      unitPreference: UnitPreference.metric,
+      startDate: now.subtract(const Duration(days: 7)),
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.hybrid,
+      bodyTypePreset: BodyTypePreset.vTaper,
+      timelinePreference: TimelinePreference.sustainable,
+      currentDailyCalories: 2600,
+      createdDate: now.subtract(const Duration(days: 7)),
+    );
+    final ledgers = [
+      MuscleLedger(
+        muscleGroup: MuscleGroup.chest,
+        weekStartDate: now,
+        completedSets: 0,
+        targetSets: 14,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(fakeRepo),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          ledgersStreamProvider.overrideWith((ref) => Stream.value(ledgers)),
+          recoverySettingsStreamProvider.overrideWith(
+            (ref) => Stream.value({for (final m in MuscleGroup.values) m: 48}),
+          ),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          flexibilityLogsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const WorkoutSessionScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Bodyweight-only ROM gap'), findsOneWidget);
+    await tester.tap(find.text('Stretch'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stretch trained muscles? 2–4 min each'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    expect(find.textContaining('Bodyweight-only training lacks external load'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Mark Done').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Stretches (1)'));
+    await tester.pumpAndSettle();
+
+    expect(fakeRepo.loggedFlexibilityCount, equals(1));
+  });
 }
 
 class _FakeFitxRepository extends Fake implements FitxRepository {
   double? lastCustomCalories;
   bool resetCaloriesCalled = false;
+  int loggedFlexibilityCount = 0;
 
   @override
   Future<void> runMaintenanceChecks({
@@ -1322,6 +1458,20 @@ class _FakeFitxRepository extends Fake implements FitxRepository {
     } else {
       lastCustomCalories = calories;
     }
+  }
+
+  @override
+  Future<void> logFlexibilityEntries(
+    List<
+            ({
+              MuscleGroup muscleGroup,
+              int durationSeconds,
+              FlexibilityTechnique technique,
+            })>
+        entries, {
+    DateTime? date,
+  }) async {
+    loggedFlexibilityCount += entries.length;
   }
 }
 
@@ -1390,6 +1540,8 @@ Widget _buildRouterHarness({
       exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
       sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
       cardioSessionsStreamProvider
+          .overrideWith((ref) => Stream.value(const [])),
+      flexibilityLogsStreamProvider
           .overrideWith((ref) => Stream.value(const [])),
       extraActivitiesStreamProvider
           .overrideWith((ref) => Stream.value(const [])),

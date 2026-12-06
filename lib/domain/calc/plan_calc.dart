@@ -168,6 +168,7 @@ class PlanCalc {
       GoalType.cut =>
         timelinePreference == TimelinePreference.aggressive ? 2.4 : 2.0,
       GoalType.bulk => 2.0, // inside 1.6-2.2 g/kg/day hypertrophy range
+      GoalType.hybrid => 2.0, // 1.6-2.2 g/kg concurrent recovery + hypertrophy
       GoalType.maintain => 1.6, // inside 1.2-1.7 g/kg/day general active range
       GoalType.stamina => 1.5, // inside 1.2-1.7 g/kg/day general active range
     };
@@ -189,6 +190,9 @@ class PlanCalc {
     }
     if (trainingDaysPerWeek >= 5 || goalType == GoalType.stamina) {
       return 6.0; // 6-10 g/kg/day high-volume range
+    }
+    if (goalType == GoalType.hybrid) {
+      return 4.5; // Fuels concurrent resistance + endurance within moderate-high load
     }
     if (goalType == GoalType.cut &&
         timelinePreference == TimelinePreference.aggressive) {
@@ -360,7 +364,11 @@ class PlanCalc {
     return switch (goal.goalType) {
       GoalType.cut => (profile.weightKg * 0.92).clamp(35.0, profile.weightKg),
       GoalType.bulk => profile.weightKg * 1.06,
-      GoalType.recomp || GoalType.maintain || GoalType.stamina => profile.weightKg,
+      GoalType.recomp ||
+      GoalType.maintain ||
+      GoalType.stamina ||
+      GoalType.hybrid =>
+        profile.weightKg,
     };
   }
 
@@ -556,12 +564,21 @@ class PlanCalc {
             '${goal.goalType.label}: set to maintenance (${computedCalories.round()} kcal/day).',
           );
           break;
+
+        case GoalType.hybrid:
+          computedCalories = tdee;
+          weeklyWeightChangeKg = 0.0;
+          explanations.add(
+            'Hybrid fueling set to maintenance (${computedCalories.round()} kcal/day) to support simultaneous hypertrophy, V-shape volume & endurance adaptation (customize in Goal/Settings if targeting fat loss or surplus).',
+          );
+          break;
       }
     }
 
-    // 5. Timeline, Diet Breaks & PlanCheckpoints
+    // 5. Timeline, Diet Breaks, Proactive Deloads & PlanCheckpoints
     final checkpoints = <PlanCheckpoint>[];
     int projectedWeeks;
+    final isHybrid = goal.goalType == GoalType.hybrid;
 
     final weightDiff = resolvedTargetWeight - profile.weightKg;
     if (weeklyWeightChangeKg.abs() > 0.02 &&
@@ -608,12 +625,20 @@ class PlanCalc {
           );
         }
 
+        final isHybridDeload = isHybrid &&
+            weekCursor % CalcConstants.hybridDeloadCadenceWeeks == 0;
         checkpoints.add(
           PlanCheckpoint(
             weekNumber: weekCursor,
             projectedWeightKg: projectedW,
             projectedKeyLift: projectedLift,
-            phaseLabel: isDeficit ? 'Fat Loss' : 'Lean Gain',
+            isDeload: isHybridDeload,
+            phaseLabel: _checkpointPhaseLabel(
+              weekNumber: weekCursor,
+              goalType: goal.goalType,
+              isDeficit: isDeficit,
+              isDeload: isHybridDeload,
+            ),
           ),
         );
 
@@ -642,7 +667,7 @@ class PlanCalc {
       }
       projectedWeeks = weekCursor;
     } else {
-      projectedWeeks = 12;
+      projectedWeeks = CalcConstants.hybridBlockTotalWeeks;
       var projectedW = profile.weightKg;
       var projectedLift = currentKeyLiftKg;
       for (var w = 0; w <= projectedWeeks; w++) {
@@ -657,15 +682,34 @@ class PlanCalc {
             );
           }
         }
+        final isHybridDeload =
+            isHybrid && w > 0 && w % CalcConstants.hybridDeloadCadenceWeeks == 0;
         checkpoints.add(
           PlanCheckpoint(
             weekNumber: w,
             projectedWeightKg: projectedW,
             projectedKeyLift: projectedLift,
-            phaseLabel: w == 0 ? 'Start' : goal.goalType.label,
+            isDeload: isHybridDeload,
+            phaseLabel: w == 0
+                ? 'Start'
+                : _checkpointPhaseLabel(
+                    weekNumber: w,
+                    goalType: goal.goalType,
+                    isDeficit: weeklyWeightChangeKg < 0,
+                    isDeload: isHybridDeload,
+                  ),
           ),
         );
       }
+    }
+
+    if (isHybrid) {
+      explanations.add(
+        'Hybrid 12-week phased block (3×4 wk: Base / Intensify / Peak) with tighter proactive deloads every ${CalcConstants.hybridDeloadCadenceWeeks} weeks (4–6 wk consensus) and 5d/2d rest rhythm.',
+      );
+      explanations.add(
+        'Flexibility module required: 2–4 min passive static stretching/muscle post-workout (≥2×/wk, hard cap 10 min/wk/muscle).',
+      );
     }
 
     if (dietBreaks.isNotEmpty) {
@@ -898,5 +942,24 @@ class PlanCalc {
     };
     final deficitScale = isDeficit ? 0.35 : 1.0;
     return currentKg * (1.0 + baseWeeklyRate * frequencyFactor * deficitScale);
+  }
+
+  static String _checkpointPhaseLabel({
+    required int weekNumber,
+    required GoalType goalType,
+    required bool isDeficit,
+    required bool isDeload,
+  }) {
+    if (goalType == GoalType.hybrid) {
+      final phaseIndex = ((weekNumber - 1) ~/ 4) % 3;
+      final phaseName = switch (phaseIndex) {
+        0 => 'Phase 1 · Base',
+        1 => 'Phase 2 · Intensify',
+        _ => 'Phase 3 · Peak',
+      };
+      return isDeload ? '$phaseName (Deload)' : phaseName;
+    }
+    if (isDeload) return 'Active Deload';
+    return isDeficit ? 'Fat Loss' : goalType.label;
   }
 }

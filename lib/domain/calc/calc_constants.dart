@@ -154,6 +154,22 @@ class CalcConstants {
   static const double staminaPolarizedHighShare = 0.20;
   static const int cardioPlateauSessionCount = 3;
 
+  // Hybrid Goal & Concurrent Interference rules (Huiberts 2023, Wilson 2012, Sabag, Gao & Yu 2023)
+  static const int hybridMaxCardioSessionsPerWeek = 3;
+  static const int hybridMinSameSessionGapMinutes = 20;
+  static const int hybridMinSeparateDayHours = 6;
+  static const int hybridDeloadCadenceWeeks = 5; // 4-6 week tighter deload cadence
+  static const int hybridBlockTotalWeeks = 12; // 3 phases x 4 weeks
+  static const int hybridRecommendedTrainingDays = 5;
+
+  // Flexibility / Mobility dose-response rules (Afonso et al. 2024/2025, Thomas et al. 2024)
+  static const int flexibilityMinSecondsPerSession = 120; // 2 min
+  static const int flexibilityMaxSecondsPerSession = 240; // 4 min
+  static const int flexibilityDefaultSecondsPerSession = 180; // 3 min
+  static const int flexibilityMinSessionsPerWeek = 2;
+  static const int flexibilityMinChronicWeeks = 2;
+  static const int flexibilityWeeklyCapSeconds = 600; // 10 min/wk/muscle HARD CAP
+
   // Static food-source guidance per DietType (Section 7 Step 4)
   static const Map<DietType, ({String protein, String carbs, String fats, String notes})>
       dietFoodGuidance = {

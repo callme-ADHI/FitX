@@ -15,6 +15,7 @@ import '../../domain/calc/unit_converter.dart';
 import '../../domain/models/entities.dart';
 import '../../domain/models/enums.dart';
 import '../widgets/fitx_components.dart';
+import '../widgets/flexibility_stretch_sheet.dart';
 
 class _DraftSet {
   _DraftSet({required this.reps, required this.weightInput, this.rpe});
@@ -191,6 +192,28 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     return list;
   }
 
+  Future<void> _showPostWorkoutStretchPrompt(
+    List<MuscleGroup> trainedMuscles,
+  ) async {
+    final flexLedger = ref.read(flexibilityLedgerProvider);
+    if (!mounted || flexLedger == null) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: FitxColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => FlexibilityStretchSheet(
+        trainedMuscles: trainedMuscles,
+        ledger: flexLedger,
+        onSave: (entries) =>
+            ref.read(repositoryProvider).logFlexibilityEntries(entries),
+      ),
+    );
+  }
+
   Future<void> _saveSession(
     UserProfile profile,
     EquipmentContext equipment,
@@ -199,6 +222,9 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     setState(() => _saving = true);
 
     try {
+      final trainedMuscles = _loggedExercises
+          .map((d) => d.exercise.primaryMuscle)
+          .toList();
       final sessionExercises = _loggedExercises.map((draft) {
         return SessionExerciseLog(
           exerciseId: draft.exercise.id,
@@ -240,6 +266,8 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
         _timerRunning = false;
         _restRemainingSeconds = _restTargetSeconds;
       });
+      await _showPostWorkoutStretchPrompt(trainedMuscles);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Session saved to rolling volume ledger.')),
       );
@@ -268,6 +296,12 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
           );
       if (!mounted) return;
       _cardioDistanceController.clear();
+      await _showPostWorkoutStretchPrompt(const [
+        MuscleGroup.quads,
+        MuscleGroup.hamstrings,
+        MuscleGroup.calves,
+      ]);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -286,12 +320,15 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileStreamProvider).valueOrNull;
+    final goal = ref.watch(goalStreamProvider).valueOrNull;
     final equipment = ref.watch(effectiveEquipmentContextProvider);
     final nextSession = ref.watch(nextSessionRecommendationProvider);
     final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
     final cardioSessions =
         ref.watch(cardioSessionsStreamProvider).valueOrNull ?? [];
+    final ledgers = ref.watch(ledgersStreamProvider).valueOrNull ?? [];
     final cardioLedger = ref.watch(cardioLedgerProvider);
+    final flexLedger = ref.watch(flexibilityLedgerProvider);
 
     if (profile == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -412,10 +449,76 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
           if (_isCardioMode)
             ..._buildCardioSection(
               profile: profile,
+              goal: goal,
+              ledgers: ledgers,
+              sessions: sessions,
               cardioSessions: cardioSessions,
               cardioLedger: cardioLedger,
             )
           else ...[
+            if (goal != null && goal.goalType == GoalType.hybrid) ...[
+              ..._buildHybridBannerWidgets(
+                CardioCalc.evaluateHybridInterference(
+                  goalType: goal.goalType,
+                  cardioLedger: cardioLedger,
+                  resistanceSessions: sessions,
+                  cardioSessions: cardioSessions,
+                  ledgers: ledgers,
+                  now: DateTime.now(),
+                  loggingCardio: false,
+                  selectedResistanceMuscles: {
+                    ..._selectedMuscles,
+                    ..._loggedExercises.map((e) => e.exercise.primaryMuscle),
+                  },
+                ),
+              ),
+            ],
+            if (flexLedger != null &&
+                (flexLedger.isRequired || _loggedExercises.isNotEmpty)) ...[
+              FitxCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                borderColor: flexLedger.isRequired
+                    ? FitxColors.secondary.withValues(alpha: 0.6)
+                    : FitxColors.border,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.self_improvement_outlined,
+                      size: 18,
+                      color: flexLedger.isRequired
+                          ? FitxColors.secondary
+                          : FitxColors.textSecondary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        flexLedger.isBodyweightGapNotice
+                            ? 'Bodyweight-only ROM gap: stretch trained muscles 2–4 min post-workout (cap 10m/wk).'
+                            : 'Flexibility module: stretch warm muscles 2–4 min post-workout (cap 10m/wk).',
+                        style: const TextStyle(
+                          color: FitxColors.textSecondary,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _showPostWorkoutStretchPrompt(
+                        _loggedExercises.isNotEmpty
+                            ? _loggedExercises
+                                .map((e) => e.exercise.primaryMuscle)
+                                .toList()
+                            : _selectedMuscles.toList(),
+                      ),
+                      child: const Text('Stretch'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             // Manual-start rest timer
             FitxCard(
             padding: const EdgeInsets.all(14),
@@ -847,8 +950,52 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     );
   }
 
+  List<Widget> _buildHybridBannerWidgets(HybridInterferenceReport report) {
+    if (!report.isHybridGoal || report.notes.isEmpty) return const [];
+    final isAlert = report.cardioCapReached || report.lowerBodyStaggerConflict;
+    final color = isAlert ? FitxColors.danger : FitxColors.secondary;
+    return [
+      FitxCard(
+        borderColor: color,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isAlert
+                  ? 'Hybrid Interference Guardrail'
+                  : 'Hybrid Conditioning Guidance',
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 4),
+            ...report.notes.map(
+              (n) => Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• $n',
+                  style: const TextStyle(
+                    color: FitxColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
   List<Widget> _buildCardioSection({
     required UserProfile profile,
+    required Goal? goal,
+    required List<MuscleLedger> ledgers,
+    required List<SessionLog> sessions,
     required List<CardioSession> cardioSessions,
     required CardioLedger? cardioLedger,
   }) {
@@ -868,6 +1015,19 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
       history: cardioSessions,
       asOf: DateTime.now(),
     );
+    final hybridReport = goal == null
+        ? null
+        : CardioCalc.evaluateHybridInterference(
+            goalType: goal.goalType,
+            cardioLedger: cardioLedger,
+            resistanceSessions: sessions,
+            cardioSessions: cardioSessions,
+            ledgers: ledgers,
+            now: DateTime.now(),
+            loggingCardio: true,
+            candidateCardioType: _cardioType,
+            candidateCardioZone: _cardioZone,
+          );
     final distUnit = UnitConverter.distanceUnitLabel(profile.unitPreference);
 
     return [
@@ -907,16 +1067,20 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
             ],
           ),
         ),
-      const SizedBox(height: 16),
-      const SectionLabel('Activity Type (Zero-Equipment METs)'),
+      const SizedBox(height: 12),
+      if (hybridReport != null) ..._buildHybridBannerWidgets(hybridReport),
+      const SectionLabel('Activity Type (Zero-Equipment & Low-Interference)'),
       const SizedBox(height: 8),
       Wrap(
         spacing: 6,
         runSpacing: 6,
         children: CardioActivityType.values.map((t) {
           final selected = t == _cardioType;
+          final preferTag = goal?.goalType == GoalType.hybrid && t.isLowInterference
+              ? ' · Low Interf.'
+              : '';
           return ChoiceChip(
-            label: Text('${t.label} (${t.met} MET)'),
+            label: Text('${t.label} (${t.met} MET$preferTag)'),
             selected: selected,
             selectedColor: FitxColors.primary,
             backgroundColor: FitxColors.surfaceVariant,

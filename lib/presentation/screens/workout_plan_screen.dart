@@ -11,6 +11,7 @@ import '../../data/seed/exercise_catalog.dart';
 import '../../domain/calc/adaptive_scheduler.dart';
 import '../../domain/calc/calc_constants.dart';
 import '../../domain/calc/cardio_calc.dart';
+import '../../domain/calc/flexibility_calc.dart';
 import '../../domain/calc/plan_calc.dart';
 import '../../domain/calc/strength_calc.dart';
 import '../../domain/calc/unit_converter.dart';
@@ -105,6 +106,7 @@ class _WorkoutPlanScreenState extends ConsumerState<WorkoutPlanScreen> {
     final suggestedExercises = ref.watch(suggestedSessionExercisesProvider);
     final nutrition = ref.watch(effectiveNutritionProvider);
     final cardioLedger = ref.watch(cardioLedgerProvider);
+    final flexLedger = ref.watch(flexibilityLedgerProvider);
     final equipment = ref.watch(effectiveEquipmentContextProvider);
     final skipAlerts = ref.watch(skipAlertsStreamProvider).valueOrNull ?? [];
     final plateauAlerts =
@@ -472,6 +474,36 @@ class _WorkoutPlanScreenState extends ConsumerState<WorkoutPlanScreen> {
                       fontSize: 12,
                     ),
                   ),
+                  if (nextSession.hybridGuidanceNotes.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: FitxColors.secondary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: FitxColors.secondary.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: nextSession.hybridGuidanceNotes
+                            .map(
+                              (note) => Padding(
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Text(
+                                  '• $note',
+                                  style: const TextStyle(
+                                    color: FitxColors.textPrimary,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ],
                   const Divider(height: 20),
                   if (suggestedExercises.isEmpty)
                     const Text(
@@ -545,6 +577,87 @@ class _WorkoutPlanScreenState extends ConsumerState<WorkoutPlanScreen> {
             ),
           ),
           const SizedBox(height: 18),
+
+          // FLEXIBILITY & MOBILITY MODULE (Afonso 2024/2025, Thomas 2024, Medeiros)
+          if (flexLedger != null) ...[
+            SectionLabel(
+              'Flexibility & Mobility Dose',
+              trailing: MinimalTag(
+                flexLedger.isRequired ? 'Required' : 'Optional',
+                color: flexLedger.isRequired
+                    ? FitxColors.secondary
+                    : FitxColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FitxCard(
+              borderColor: flexLedger.isRequired
+                  ? FitxColors.secondary.withValues(alpha: 0.6)
+                  : FitxColors.border,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '2–4 min passive static holds post-workout when warm · ≥2×/wk (≥2 wks for chronic ROM) · capped at 10 min/wk per muscle.',
+                    style: TextStyle(
+                      color: FitxColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (flexLedger.isBodyweightGapNotice) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Home / bodyweight-only note: Unloaded bodyweight resistance alone does not drive joint ROM gains — treat post-workout stretching as non-optional.',
+                      style: TextStyle(
+                        color: FitxColors.secondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      MinimalTag(
+                        '${(flexLedger.totalSecondsThisWeek / 60).toStringAsFixed(1)} min stretched this wk',
+                        color: FitxColors.primary,
+                      ),
+                      MinimalTag(
+                        '${flexLedger.musclesMeetingMinFrequency}/12 muscles ≥2×/wk',
+                      ),
+                    ],
+                  ),
+                  if (nextSession != null &&
+                      nextSession.suggestedMuscles.isNotEmpty) ...[
+                    const Divider(height: 18),
+                    ...nextSession.suggestedMuscles.take(3).map((m) {
+                      final item = flexLedger.forMuscle(m.ledger.muscleGroup);
+                      final recSec =
+                          FlexibilityCalc.recommendSessionDurationSeconds(
+                        item: item,
+                      );
+                      final loggedMin =
+                          (item.loggedSecondsThisWeek / 60).toStringAsFixed(1);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• ${m.ledger.muscleGroup.label}: '
+                          '${recSec == 0 ? '10 min/wk cap reached — skip extra stretching' : '${(recSec / 60).toStringAsFixed(0)} min passive hold ($loggedMin/10.0 min wk)'}',
+                          style: const TextStyle(
+                            color: FitxColors.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
 
           // 3. THIS WEEK'S NUTRITION TARGET ALONGSIDE PLAN
           if (nutrition != null) ...[
@@ -1078,6 +1191,11 @@ class _MonthlyPlanView extends StatelessWidget {
                         '600 min / 4 wks (150m/wk)',
                         color: FitxColors.secondary,
                       ),
+                    if (goal.goalType == GoalType.hybrid)
+                      const MinimalTag(
+                        'Tighter Deloads: Every 4–6 Wks',
+                        color: FitxColors.secondary,
+                      ),
                   ],
                 ),
               ],
@@ -1187,8 +1305,10 @@ class _MonthlyPlanView extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         MinimalTag(
-                          cp.isMaintenanceBreak ? 'Diet Break' : cp.phaseLabel,
-                          color: cp.isMaintenanceBreak
+                          cp.isMaintenanceBreak
+                              ? 'Diet Break'
+                              : (cp.isDeload ? 'Deload (4–6 wk)' : cp.phaseLabel),
+                          color: (cp.isMaintenanceBreak || cp.isDeload)
                               ? FitxColors.secondary
                               : FitxColors.textPrimary,
                         ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../data/seed/exercise_catalog.dart';
 import '../models/entities.dart';
 import '../models/enums.dart';
 import 'adaptive_scheduler.dart';
@@ -91,6 +92,36 @@ class CardioSpikeCheck {
   final String? reason;
 }
 
+class HybridInterferenceReport {
+  const HybridInterferenceReport({
+    required this.isHybridGoal,
+    required this.cardioCapReached,
+    required this.hasStrengthToday,
+    required this.hasLowerBodyStrengthToday,
+    required this.hasCardioToday,
+    required this.hasHardCardioToday,
+    required this.runningMildInterferenceFlag,
+    required this.lowerBodyStaggerConflict,
+    required this.notes,
+  });
+
+  final bool isHybridGoal;
+  final bool cardioCapReached;
+  final bool hasStrengthToday;
+  final bool hasLowerBodyStrengthToday;
+  final bool hasCardioToday;
+  final bool hasHardCardioToday;
+  final bool runningMildInterferenceFlag;
+  final bool lowerBodyStaggerConflict;
+  final List<String> notes;
+
+  bool get hasAnyWarning =>
+      cardioCapReached ||
+      lowerBodyStaggerConflict ||
+      runningMildInterferenceFlag ||
+      notes.isNotEmpty;
+}
+
 /// Pure deterministic Conditioning & Cardio Engine (Section 7 + Section 9 Step 6).
 class CardioCalc {
   CardioCalc._();
@@ -166,7 +197,137 @@ class CardioCalc {
           guidanceNote:
               'Industry Convention (general public-health guideline): ~150 min/wk moderate-intensity activity alongside resistance.',
         ),
+      GoalType.hybrid => const GoalConditioningProfile(
+          goalType: GoalType.hybrid,
+          cardioPriority: GoalPriorityLevel.high,
+          weeklyTargetSessions: CalcConstants.hybridMaxCardioSessionsPerWeek,
+          frequencyRangeLabel: '≤3/wk (Cap: 1 Z2 Long · 1 Tempo · 1 HIIT)',
+          maxHighIntensityPerWeek: 1,
+          allowHighIntensity: true,
+          isMaintainConvention: false,
+          guidanceNote:
+              'Capped at ≤3 cardio sessions/wk to minimize strength interference (Wilson 2012). Prefer cycling/rowing/swimming; do strength first & separate same-day sessions by 6–8h+ (min ≥20m). Stagger hard cardio away from leg days.',
+        ),
     };
+  }
+
+  /// Evaluates evidence-backed Hybrid concurrent training rules
+  /// (Wilson 2012, Huiberts 2023, Sabag et al., Gao & Yu 2023).
+  static HybridInterferenceReport evaluateHybridInterference({
+    required GoalType goalType,
+    required CardioLedger? cardioLedger,
+    required List<SessionLog> resistanceSessions,
+    required List<CardioSession> cardioSessions,
+    required List<MuscleLedger> ledgers,
+    required DateTime now,
+    bool loggingCardio = false,
+    CardioActivityType? candidateCardioType,
+    CardioIntensityZone? candidateCardioZone,
+    Set<MuscleGroup> selectedResistanceMuscles = const {},
+  }) {
+    final isHybrid = goalType == GoalType.hybrid;
+    final today = AdaptiveScheduler.dateOnly(now);
+
+    final todaysResistance = resistanceSessions
+        .where((s) => AdaptiveScheduler.dateOnly(s.date) == today)
+        .toList();
+    final hasStrengthToday = todaysResistance.isNotEmpty;
+
+    var hasLowerBodyToday = false;
+    for (final s in todaysResistance) {
+      for (final exLog in s.exercises) {
+        final ex = ExerciseCatalog.findById(exLog.exerciseId);
+        if (ex != null &&
+            (ex.primaryMuscle == MuscleGroup.quads ||
+                ex.primaryMuscle == MuscleGroup.hamstrings ||
+                ex.primaryMuscle == MuscleGroup.glutes)) {
+          hasLowerBodyToday = true;
+          break;
+        }
+      }
+      if (hasLowerBodyToday) break;
+    }
+    if (!hasLowerBodyToday) {
+      hasLowerBodyToday = ledgers.any(
+        (l) =>
+            (l.muscleGroup == MuscleGroup.quads ||
+                l.muscleGroup == MuscleGroup.hamstrings ||
+                l.muscleGroup == MuscleGroup.glutes) &&
+            l.lastTrainedDate != null &&
+            AdaptiveScheduler.dateOnly(l.lastTrainedDate!) == today,
+      );
+    }
+
+    final todaysCardio = cardioSessions
+        .where((s) => AdaptiveScheduler.dateOnly(s.date) == today)
+        .toList();
+    final hasCardioToday = todaysCardio.isNotEmpty;
+    final hasHardCardioToday = todaysCardio.any(
+      (s) => s.intensityZone != CardioIntensityZone.low,
+    );
+
+    final capReached = isHybrid &&
+        (cardioLedger?.completedSessionsThisWeek ?? 0) >=
+            CalcConstants.hybridMaxCardioSessionsPerWeek;
+
+    final candidateIsRunning = candidateCardioType == CardioActivityType.run ||
+        candidateCardioType == CardioActivityType.fastRun ||
+        candidateCardioType == CardioActivityType.jog;
+    final runningFlag = isHybrid && loggingCardio && candidateIsRunning;
+
+    final candidateLowerSelected = selectedResistanceMuscles.any(
+      (m) =>
+          m == MuscleGroup.quads ||
+          m == MuscleGroup.hamstrings ||
+          m == MuscleGroup.glutes,
+    );
+    final candidateHardCardio = loggingCardio &&
+        candidateCardioZone != null &&
+        candidateCardioZone != CardioIntensityZone.low;
+
+    final lowerStaggerConflict = isHybrid &&
+        ((hasLowerBodyToday && candidateHardCardio) ||
+            (hasHardCardioToday && candidateLowerSelected));
+
+    final notes = <String>[];
+    if (isHybrid) {
+      if (capReached && loggingCardio) {
+        notes.add(
+          'Hybrid cardio cap reached (${CalcConstants.hybridMaxCardioSessionsPerWeek}/wk): exceeding 3 endurance sessions/week increases hypertrophy & strength interference (Wilson 2012).',
+        );
+      }
+      if (loggingCardio && hasStrengthToday) {
+        notes.add(
+          'Strength already logged today — good sequence (strength first). Leave 6–8h+ separation (or ≥20 min gap in same session) before endurance work.',
+        );
+      } else if (!loggingCardio && hasCardioToday) {
+        notes.add(
+          'Cardio already logged today — for concurrent goals, strength BEFORE cardio in a day is preferred; leave 6–8h+ (or ≥20 min) between bouts.',
+        );
+      }
+      if (lowerStaggerConflict) {
+        notes.add(
+          'Lower-body strength + hard cardio on the same day increases lower-body interference risk (Huiberts 2023). Stagger leg training and hard conditioning across separate days when possible.',
+        );
+      }
+      if (runningFlag) {
+        notes.add(
+          'Soft preference: cycling, rowing, or swimming creates mildly less interference with strength/hypertrophy than running — running remains allowed.',
+        );
+      }
+    }
+
+    return HybridInterferenceReport(
+      isHybridGoal: isHybrid,
+      cardioCapReached: capReached,
+      hasStrengthToday: hasStrengthToday,
+      hasLowerBodyStrengthToday: hasLowerBodyToday,
+      hasCardioToday: hasCardioToday,
+      hasHardCardioToday: hasHardCardioToday,
+      runningMildInterferenceFlag: runningFlag,
+      lowerBodyStaggerConflict: lowerStaggerConflict,
+      notes: notes,
+    );
   }
 
   static CardioLedger computeCardioLedger({

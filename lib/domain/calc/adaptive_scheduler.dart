@@ -46,6 +46,7 @@ class NextSessionRecommendation {
     required this.recoveringMuscles,
     required this.recommendedSetsPerMuscle,
     this.cardioSuggestion,
+    this.hybridGuidanceNotes = const [],
   });
 
   final List<MuscleReadinessItem> suggestedMuscles;
@@ -53,6 +54,7 @@ class NextSessionRecommendation {
   final List<MuscleReadinessItem> recoveringMuscles;
   final Map<MuscleGroup, int> recommendedSetsPerMuscle;
   final CardioSuggestion? cardioSuggestion;
+  final List<String> hybridGuidanceNotes;
 
   bool get isCardioPrimary =>
       cardioSuggestion?.shouldPrioritizeCardio ?? false;
@@ -125,7 +127,22 @@ class AdaptiveScheduler {
     required DateTime now,
     GoalType? goalType,
     CardioLedger? cardioLedger,
+    List<CardioSession> cardioSessions = const [],
+    List<SessionLog> sessions = const [],
   }) {
+    final today = dateOnly(now);
+    final isHybrid = goalType == GoalType.hybrid;
+    final hybridReport = goalType == null
+        ? null
+        : CardioCalc.evaluateHybridInterference(
+            goalType: goalType,
+            cardioLedger: cardioLedger,
+            resistanceSessions: sessions,
+            cardioSessions: cardioSessions,
+            ledgers: ledgers,
+            now: now,
+          );
+
     final items = ledgers.map((ledger) {
       final reqHours = recoveryHoursByMuscle[ledger.muscleGroup] ??
           CalcConstants.defaultRecoveryHours;
@@ -150,6 +167,16 @@ class AdaptiveScheduler {
 
     final recoveredCandidates = items.where((i) => i.isRecovered).toList()
       ..sort((a, b) {
+        // Hybrid Rule 4: if hard cardio happened today, deprioritize lower-body quads/hams/glutes today
+        if (isHybrid && (hybridReport?.hasHardCardioToday ?? false)) {
+          final aLower = a.ledger.muscleGroup == MuscleGroup.quads ||
+              a.ledger.muscleGroup == MuscleGroup.hamstrings ||
+              a.ledger.muscleGroup == MuscleGroup.glutes;
+          final bLower = b.ledger.muscleGroup == MuscleGroup.quads ||
+              b.ledger.muscleGroup == MuscleGroup.hamstrings ||
+              b.ledger.muscleGroup == MuscleGroup.glutes;
+          if (aLower != bLower) return aLower ? 1 : -1;
+        }
         final deficitCmp = b.deficitSets.compareTo(a.deficitSets);
         if (deficitCmp != 0) return deficitCmp;
         // Tie-break: longest time since last trained first
@@ -181,12 +208,49 @@ class AdaptiveScheduler {
     }
 
     CardioSuggestion? cardioSuggestion;
+    final selectedIncludesLegs = selected.any(
+      (i) =>
+          i.ledger.muscleGroup == MuscleGroup.quads ||
+          i.ledger.muscleGroup == MuscleGroup.hamstrings ||
+          i.ledger.muscleGroup == MuscleGroup.glutes,
+    );
     if (goalType != null && cardioLedger != null) {
       cardioSuggestion = _buildCardioSuggestion(
         goalType: goalType,
         cardioLedger: cardioLedger,
         hasResistanceBehind: behindRecovered.isNotEmpty,
+        lowerBodyTrainedToday:
+            (hybridReport?.hasLowerBodyStrengthToday ?? false) ||
+                selectedIncludesLegs,
       );
+    }
+
+    final hybridNotes = <String>[];
+    if (isHybrid) {
+      if ((hybridReport?.hasLowerBodyStrengthToday ?? false) &&
+          (cardioLedger?.remainingSessions ?? 0) > 0) {
+        hybridNotes.add(
+          'Legs trained today — defer hard cardio to another day (or keep conditioning low-intensity/cycling ≥6–8h apart).',
+        );
+      } else if ((hybridReport?.hasHardCardioToday ?? false) &&
+          behindRecovered.any((i) => i.ledger.muscleGroup.isLowerBody)) {
+        hybridNotes.add(
+          'Hard cardio logged today — prioritizing upper/core to avoid lower-body strength interference.',
+        );
+      } else if (!((cardioLedger?.trainedToday) ?? false) &&
+          behindRecovered.isNotEmpty &&
+          (cardioLedger?.remainingSessions ?? 0) > 0 &&
+          today.isAtSameMomentAs(today)) {
+        hybridNotes.add(
+          'Same-day pairing rule: do strength FIRST, cardio SECOND — separate by 6–8h+ (or ≥20 min gap). Prefer cycling/rowing/swimming.',
+        );
+      }
+      if ((cardioLedger?.completedSessionsThisWeek ?? 0) >=
+          CalcConstants.hybridMaxCardioSessionsPerWeek) {
+        hybridNotes.add(
+          'Weekly hybrid cardio cap reached (${CalcConstants.hybridMaxCardioSessionsPerWeek}/wk) — extra sessions increase strength interference.',
+        );
+      }
     }
 
     return NextSessionRecommendation(
@@ -195,6 +259,7 @@ class AdaptiveScheduler {
       recoveringMuscles: recovering,
       recommendedSetsPerMuscle: recommendedSets,
       cardioSuggestion: cardioSuggestion,
+      hybridGuidanceNotes: hybridNotes,
     );
   }
 
@@ -202,6 +267,7 @@ class AdaptiveScheduler {
     required GoalType goalType,
     required CardioLedger cardioLedger,
     required bool hasResistanceBehind,
+    bool lowerBodyTrainedToday = false,
   }) {
     final prof = cardioLedger.profile;
     final behindCardio = cardioLedger.remainingSessions > 0;
@@ -209,7 +275,10 @@ class AdaptiveScheduler {
         !cardioLedger.isDangerAcwr &&
         cardioLedger.highIntensitySessionsThisWeek <
             prof.maxHighIntensityPerWeek &&
-        cardioLedger.lowOrModerateSessionsThisWeek >= 2;
+        (goalType == GoalType.hybrid
+            ? cardioLedger.lowOrModerateSessionsThisWeek >= 1 &&
+                !lowerBodyTrainedToday
+            : cardioLedger.lowOrModerateSessionsThisWeek >= 2);
 
     final CardioActivityType recType;
     final CardioIntensityZone recZone;
@@ -219,6 +288,23 @@ class AdaptiveScheduler {
       recType = CardioActivityType.walk;
       recZone = CardioIntensityZone.low;
       recMinutes = 25;
+    } else if (goalType == GoalType.hybrid) {
+      if (canDoHigh) {
+        // Hybrid Rule 5 + Section 2: 1 short HIIT (20-30m), low-interference cycling/rowing
+        recType = CardioActivityType.cycling;
+        recZone = CardioIntensityZone.high;
+        recMinutes = 25;
+      } else if (cardioLedger.completedSessionsThisWeek == 0) {
+        // 1 long Zone 2 session (60 min), cycling preferred over running
+        recType = CardioActivityType.cycling;
+        recZone = CardioIntensityZone.low;
+        recMinutes = 60;
+      } else {
+        // 1 tempo/moderate session (35 min), rowing preferred over running
+        recType = CardioActivityType.rowing;
+        recZone = CardioIntensityZone.moderate;
+        recMinutes = 35;
+      }
     } else if (goalType == GoalType.stamina) {
       if (canDoHigh) {
         recType = CardioActivityType.run;
@@ -254,13 +340,17 @@ class AdaptiveScheduler {
         goalType == GoalType.stamina || goalType == GoalType.cut;
     final shouldPrioritize = !cardioLedger.trainedToday &&
         behindCardio &&
-        (isHighCardioGoal || !hasResistanceBehind);
+        (isHighCardioGoal ||
+            (!hasResistanceBehind &&
+                !(goalType == GoalType.hybrid && lowerBodyTrainedToday)));
 
     final reason = cardioLedger.isDangerAcwr
         ? 'ACWR is in danger zone (>1.50) — keep conditioning to light recovery walking only.'
-        : shouldPrioritize
-            ? '${goalType.label} prioritizes cardio (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions done this week).'
-            : '${prof.cardioPriority.label} cardio priority (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} this week).';
+        : goalType == GoalType.hybrid
+            ? 'Hybrid cap ≤${prof.weeklyTargetSessions}/wk (${cardioLedger.completedSessionsThisWeek}/${prof.weeklyTargetSessions} done): low-interference ${recType.label} suggested; keep strength first & stagger from legs.'
+            : shouldPrioritize
+                ? '${goalType.label} prioritizes cardio (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions done this week).'
+                : '${prof.cardioPriority.label} cardio priority (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} this week).';
 
     return CardioSuggestion(
       shouldPrioritizeCardio: shouldPrioritize,

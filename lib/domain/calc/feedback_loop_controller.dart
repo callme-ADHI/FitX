@@ -177,7 +177,9 @@ class FeedbackLoopController {
           break;
 
         case GoalType.recomp:
-          // Compare BOTH weight trend AND lift e1RM strength trend (Section 8 3d)
+        case GoalType.hybrid:
+          // Compare BOTH weight trend AND lift e1RM strength trend (Section 8 3d + Hybrid)
+          final isHybrid = goal.goalType == GoalType.hybrid;
           final targetLoss =
               predictedWeeklyWeightChangeKg.abs().clamp(0.15, 0.35);
           final maxSafeLoss =
@@ -193,7 +195,7 @@ class FeedbackLoopController {
               id: 'adj_cal_${currentDay.millisecondsSinceEpoch}',
               date: currentDay,
               reason:
-                  'Weight loss during recomp was too fast (${actualLoss.toStringAsFixed(2)} kg/wk) — added ${calorieDelta.round()} kcal/day to protect muscle mass.',
+                  'Weight loss during ${goal.goalType.label.toLowerCase()} was too fast (${actualLoss.toStringAsFixed(2)} kg/wk) — added ${calorieDelta.round()} kcal/day to protect muscle mass.',
               oldValue: '${goal.currentDailyCalories.round()} kcal',
               newValue: '${nextCal.round()} kcal',
               affectedMetric: AffectedMetric.calories,
@@ -209,7 +211,7 @@ class FeedbackLoopController {
               id: 'adj_cal_${currentDay.millisecondsSinceEpoch}',
               date: currentDay,
               reason:
-                  'Recomp weight drifted upward (+${actualWeeklyDelta.toStringAsFixed(2)} kg/wk) — reduced ${calorieDelta.abs().round()} kcal/day.',
+                  'Weight drifted upward (+${actualWeeklyDelta.toStringAsFixed(2)} kg/wk) — reduced ${calorieDelta.abs().round()} kcal/day.',
               oldValue: '${goal.currentDailyCalories.round()} kcal',
               newValue: '${nextCal.round()} kcal',
               affectedMetric: AffectedMetric.calories,
@@ -217,8 +219,10 @@ class FeedbackLoopController {
             summary = logEntry.reason;
           } else {
             summary = liftsFlatOrUp
-                ? 'Recomp on track: weight steady/slightly down and lift e1RMs are maintained or rising — no calorie change.'
-                : 'Recomp weight is within target band; lift stalls are flagged separately for deload review.';
+                ? (isHybrid
+                    ? 'Hybrid weight & lift trends are on track (proactive deload cadence: every 4–6 wks) — no calorie change.'
+                    : 'Recomp on track: weight steady/slightly down and lift e1RMs are maintained or rising — no calorie change.')
+                : 'Weight is within target band; lift/cardio stalls are flagged separately for deload review.';
           }
           break;
       }

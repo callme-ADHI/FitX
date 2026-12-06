@@ -11,6 +11,7 @@ class VolumeCalc {
   /// Computes weekly hard-set targets per muscle group:
   /// finalTarget = min(22, baseTarget * bodyTypeMultiplier * experienceMultiplier),
   /// scaled down for `stamina` (0.7 maintenance full-body) and capped at 1.0x on `cut`.
+  /// Note: `hybrid` preserves the full Section 6 multiplier table (no volume suppression).
   static List<WeeklyVolumeTarget> computeWeeklyVolumeTargets({
     required ExperienceLevel experienceLevel,
     required BodyTypePreset bodyTypePreset,
