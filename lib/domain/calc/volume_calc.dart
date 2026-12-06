@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/entities.dart';
 import '../models/enums.dart';
 import 'calc_constants.dart';
@@ -7,21 +9,46 @@ class VolumeCalc {
   VolumeCalc._();
 
   /// Computes weekly hard-set targets per muscle group:
-  /// finalTarget = min(22, baseTarget * bodyTypeMultiplier * experienceMultiplier)
+  /// finalTarget = min(22, baseTarget * bodyTypeMultiplier * experienceMultiplier),
+  /// scaled down for `stamina` (0.7 maintenance full-body) and capped at 1.0x on `cut`.
   static List<WeeklyVolumeTarget> computeWeeklyVolumeTargets({
     required ExperienceLevel experienceLevel,
     required BodyTypePreset bodyTypePreset,
+    GoalType? goalType,
   }) {
-    final expMult = CalcConstants.experienceVolumeMultipliers[experienceLevel]!;
+    final rawExpMult = CalcConstants.experienceVolumeMultipliers[experienceLevel]!;
     final bodyTable = CalcConstants.bodyTypeVolumeMultipliers[bodyTypePreset]!;
 
     return MuscleGroup.values.map((group) {
-      final bodyMult = bodyTable[group] ?? 1.0;
+      final rawBodyMult = bodyTable[group] ?? 1.0;
+
+      if (goalType == GoalType.stamina) {
+        return WeeklyVolumeTarget(
+          muscleGroup: group,
+          baseTargetSets: CalcConstants.minResearchWeeklySets,
+          bodyTypeMultiplier: 1.0,
+          experienceMultiplier: CalcConstants.staminaResistanceMultiplierOverride,
+          hardCapSets: CalcConstants.hardCapWeeklySets,
+        );
+      }
+
+      if (goalType == GoalType.cut) {
+        return WeeklyVolumeTarget(
+          muscleGroup: group,
+          baseTargetSets: CalcConstants.baseWeeklySetsMidpoint,
+          bodyTypeMultiplier:
+              math.min(CalcConstants.cutResistanceMultiplierCap, rawBodyMult),
+          experienceMultiplier:
+              math.min(CalcConstants.cutResistanceMultiplierCap, rawExpMult),
+          hardCapSets: CalcConstants.hardCapWeeklySets,
+        );
+      }
+
       return WeeklyVolumeTarget(
         muscleGroup: group,
         baseTargetSets: CalcConstants.baseWeeklySetsMidpoint,
-        bodyTypeMultiplier: bodyMult,
-        experienceMultiplier: expMult,
+        bodyTypeMultiplier: rawBodyMult,
+        experienceMultiplier: rawExpMult,
         hardCapSets: CalcConstants.hardCapWeeklySets,
       );
     }).toList();

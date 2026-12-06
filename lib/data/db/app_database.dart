@@ -28,6 +28,8 @@ class UserProfileRows extends Table {
       boolean().withDefault(const Constant(true))();
   BoolColumn get radialSoundEnabled =>
       boolean().withDefault(const Constant(true))();
+  BoolColumn get hasPullUpBar =>
+      boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -59,6 +61,7 @@ class ExerciseRows extends Table {
   TextColumn get secondaryMusclesCsv => text()();
   TextColumn get equipmentNeeded => text()();
   TextColumn get difficulty => text()();
+  IntColumn get bodyweightProgressionTier => integer().nullable()();
   BoolColumn get isDeadlift => boolean().withDefault(const Constant(false))();
   BoolColumn get isCompound => boolean().withDefault(const Constant(false))();
 
@@ -233,6 +236,21 @@ class NutritionTargetRows extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CardioSessionRow')
+class CardioSessionRows extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get type => text()();
+  RealColumn get durationMinutes => real()();
+  RealColumn get distanceKm => real().nullable()();
+  TextColumn get intensityZone => text()();
+  RealColumn get estimatedCaloriesBurned => real()();
+  TextColumn get notes => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(tables: [
   UserProfileRows,
   GoalRows,
@@ -243,6 +261,7 @@ class NutritionTargetRows extends Table {
   SessionExerciseRows,
   LoggedSetRows,
   ExtraActivityLogRows,
+  CardioSessionRows,
   AdjustmentLogRows,
   PlanCheckpointRows,
   WeightEntryRows,
@@ -257,7 +276,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'fitx_db'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -283,6 +302,15 @@ class AppDatabase extends _$AppDatabase {
               userProfileRows.radialSoundEnabled,
             );
           }
+          if (from < 5) {
+            await m.addColumn(userProfileRows, userProfileRows.hasPullUpBar);
+            await m.addColumn(
+              exerciseRows,
+              exerciseRows.bodyweightProgressionTier,
+            );
+            await m.createTable(cardioSessionRows);
+            await _seedInitialData();
+          }
         },
       );
 
@@ -300,6 +328,8 @@ class AppDatabase extends _$AppDatabase {
                     e.secondaryMuscles.map((m) => m.name).join(','),
                 equipmentNeeded: e.equipmentNeeded.name,
                 difficulty: e.difficulty.name,
+                bodyweightProgressionTier:
+                    Value(e.bodyweightProgressionTier),
                 isDeadlift: Value(e.isDeadlift),
                 isCompound: Value(e.isCompound),
               ),

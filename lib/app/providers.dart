@@ -5,6 +5,7 @@ import '../data/repositories/fitx_repository.dart';
 import '../data/seed/exercise_catalog.dart';
 import '../domain/calc/adaptive_scheduler.dart';
 import '../domain/calc/body_metrics_calc.dart';
+import '../domain/calc/cardio_calc.dart';
 import '../domain/calc/plan_calc.dart';
 import '../domain/calc/volume_calc.dart';
 import '../domain/models/entities.dart';
@@ -85,6 +86,25 @@ final sessionsStreamProvider = StreamProvider<List<SessionLog>>((ref) {
   return ref.watch(repositoryProvider).watchSessions();
 });
 
+final cardioSessionsStreamProvider =
+    StreamProvider<List<CardioSession>>((ref) {
+  return ref.watch(repositoryProvider).watchCardioSessions();
+});
+
+final cardioLedgerProvider = Provider<CardioLedger?>((ref) {
+  final profile = ref.watch(profileStreamProvider).valueOrNull;
+  final goal = ref.watch(goalStreamProvider).valueOrNull;
+  if (profile == null || goal == null) return null;
+  final cardioSessions =
+      ref.watch(cardioSessionsStreamProvider).valueOrNull ?? [];
+  return CardioCalc.computeCardioLedger(
+    goalType: goal.goalType,
+    userStartDate: profile.startDate,
+    sessions: cardioSessions,
+    now: DateTime.now(),
+  );
+});
+
 /// Session-level equipment context asked per workout-planning session (Section 3).
 class SessionEquipmentNotifier extends Notifier<EquipmentContext?> {
   @override
@@ -118,7 +138,8 @@ final latestBodyFatProvider = Provider<BodyFatResult?>((ref) {
   );
 });
 
-/// Live computed deterministic plan (reactive to profile, goal, and latest BF%).
+/// Live computed deterministic plan (reactive to profile, goal, custom calorie
+/// preference, and latest tape BF%).
 final computedPlanProvider = Provider<ComputedPlan?>((ref) {
   final profile = ref.watch(profileStreamProvider).valueOrNull;
   final goal = ref.watch(goalStreamProvider).valueOrNull;
@@ -129,6 +150,8 @@ final computedPlanProvider = Provider<ComputedPlan?>((ref) {
     profile: profile,
     goal: goal,
     measuredBodyFatPercent: bf,
+    overrideDailyCalories:
+        goal.currentDailyCalories > 0 ? goal.currentDailyCalories : null,
   );
 });
 
@@ -151,12 +174,14 @@ final effectiveNutritionProvider = Provider<
   );
 });
 
-/// Next session recommendation from the adaptive rolling-ledger scheduler.
+/// Next session recommendation from the dual resistance + cardio scheduler.
 final nextSessionRecommendationProvider =
     Provider<NextSessionRecommendation?>((ref) {
   final profile = ref.watch(profileStreamProvider).valueOrNull;
+  final goal = ref.watch(goalStreamProvider).valueOrNull;
   final ledgers = ref.watch(ledgersStreamProvider).valueOrNull;
   final recovery = ref.watch(recoverySettingsStreamProvider).valueOrNull;
+  final cardioLedger = ref.watch(cardioLedgerProvider);
   if (profile == null ||
       ledgers == null ||
       ledgers.isEmpty ||
@@ -169,10 +194,12 @@ final nextSessionRecommendationProvider =
     recoveryHoursByMuscle: recovery,
     trainingDaysPerWeek: profile.trainingDaysPerWeek,
     now: DateTime.now(),
+    goalType: goal?.goalType,
+    cardioLedger: cardioLedger,
   );
 });
 
-/// Concrete exercise list + sets×reps + progressed target weight for next session.
+/// Concrete exercise list + sets×reps + progressed target weight / ladder tier.
 final suggestedSessionExercisesProvider =
     Provider<List<PlannedSessionExercise>>((ref) {
   final profile = ref.watch(profileStreamProvider).valueOrNull;
@@ -190,6 +217,7 @@ final suggestedSessionExercisesProvider =
     equipmentContext: equipment,
     experienceLevel: profile.experienceLevel,
     sessionHistory: sessions,
+    hasPullUpBar: profile.hasPullUpBar,
   );
 });
 

@@ -13,9 +13,11 @@ import 'package:fitx/domain/models/enums.dart';
 import 'package:fitx/presentation/screens/alerts_screen.dart';
 import 'package:fitx/presentation/screens/dashboard_screen.dart';
 import 'package:fitx/presentation/screens/onboarding_body_screen.dart';
+import 'package:fitx/presentation/screens/onboarding_goal_screen.dart';
 import 'package:fitx/presentation/screens/progress_tracker_screen.dart';
 import 'package:fitx/presentation/screens/settings_screen.dart';
 import 'package:fitx/presentation/screens/workout_plan_screen.dart';
+import 'package:fitx/presentation/screens/workout_session_screen.dart';
 import 'package:fitx/presentation/widgets/body_silhouette_painter.dart';
 import 'package:fitx/presentation/widgets/fitx_bottom_nav_bar.dart';
 import 'package:fitx/presentation/widgets/radial_bubble_nav.dart';
@@ -45,6 +47,18 @@ void main() {
 
     expect(find.text('Height (in)'), findsOneWidget);
     expect(find.text('Weight (lb)'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Home'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Do you have access to a pull-up bar?'), findsNothing);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Do you have access to a pull-up bar?'), findsOneWidget);
   });
 
   testWidgets('BodySilhouetteMorph renders deterministic vector state',
@@ -212,6 +226,8 @@ void main() {
           plateauAlertsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           extraActivitiesStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           exercisesStreamProvider
@@ -514,6 +530,12 @@ void main() {
               .overrideWith((ref) => Stream.value(const [])),
           exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          extraActivitiesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          checkpointsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
         ],
         child: MaterialApp(
           theme: FitxTheme.dark(),
@@ -582,6 +604,8 @@ void main() {
             ]),
           ),
           sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           checkpointsStreamProvider
               .overrideWith((ref) => Stream.value(const [])),
           adjustmentsStreamProvider
@@ -639,8 +663,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
           profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
           goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
           recoverySettingsStreamProvider
               .overrideWith((ref) => Stream.value(const {})),
         ],
@@ -652,8 +679,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Daily Calorie Intake'), findsOneWidget);
     expect(find.text('Radial Vibration (Haptics)'), findsOneWidget);
     expect(find.text('Radial Tick Sound'), findsOneWidget);
+
+    // Open Daily Calorie Intake editor from Settings & verify live weeks preview
+    await tester.tap(find.text('Daily Calorie Intake'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Weeks needed:'), findsOneWidget);
+    await tester.tap(find.text('-100'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Weeks needed:'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Pull-Up Bar Available (Home)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Pull-Up Bar Available (Home)'), findsOneWidget);
   });
 
   testWidgets(
@@ -789,17 +835,500 @@ void main() {
     expect(find.text('FitX · Alex'), findsOneWidget);
     expect(find.text('Workout Logger'), findsNothing);
   });
+
+  testWidgets(
+      'DashboardScreen Chrono Dial shows active Overtraining and Skip alert cards',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      name: 'Alex',
+      heightCm: 178,
+      weightKg: 79.4,
+      age: 27,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.bulk,
+      bodyTypePreset: BodyTypePreset.vTaper,
+      timelinePreference: TimelinePreference.sustainable,
+      currentDailyCalories: 2800,
+      createdDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          ledgersStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          recoverySettingsStreamProvider
+              .overrideWith((ref) => Stream.value(const {})),
+          skipAlertsStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              SkipAlert(
+                id: 's1',
+                muscleGroup: MuscleGroup.calves,
+                consecutiveMisses: 3,
+                triggeredDate: start,
+                severity: SkipAlertSeverity.warning,
+                missesLast7Days: 3,
+              ),
+            ]),
+          ),
+          plateauAlertsStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              PlateauAlert(
+                id: 'o1',
+                muscleGroupOrLift: 'Bench Press',
+                triggeredDate: start,
+                status: PlateauAlertStatus.pendingConfirmation,
+                isOvertraining: true,
+                notes: 'Output dropped 12% with soreness.',
+              ),
+            ]),
+          ),
+          dailyStatusesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          weightEntriesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          extraActivitiesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          checkpointsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const DashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Overtraining · Bench Press'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Overtraining · Bench Press'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Skip Pattern · Calves'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Skip Pattern · Calves'), findsOneWidget);
+  });
+
+  testWidgets(
+      'OnboardingGoalScreen lets user customize calorie intake and updates weeks needed live',
+      (WidgetTester tester) async {
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 178,
+      weightKg: 82.0,
+      age: 28,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(null)),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const OnboardingGoalScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Initialize FitX Plan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('DAILY CALORIE INTAKE'), findsOneWidget);
+    expect(find.text('Weeks Needed'), findsOneWidget);
+    expect(find.text('Engine Default'), findsOneWidget);
+
+    // Lower calories by 300 kcal (-100 x3) -> custom preference & shorter cut timeline
+    await tester.tap(find.text('-100'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('-100'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('-100'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Reset Auto'), findsOneWidget);
+  });
+
+  testWidgets(
+      'WorkoutSessionScreen Cardio mode estimates MET calories and flags >10% spike without blocking',
+      (WidgetTester tester) async {
+    final now = DateTime.now();
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 175,
+      weightKg: 70.0,
+      age: 26,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.home,
+      unitPreference: UnitPreference.metric,
+      startDate: now.subtract(const Duration(days: 14)),
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.stamina,
+      bodyTypePreset: BodyTypePreset.athletic,
+      timelinePreference: TimelinePreference.sustainable,
+      currentDailyCalories: 2400,
+      createdDate: now.subtract(const Duration(days: 14)),
+    );
+    final prevCardio = [
+      CardioSession(
+        id: 'c1',
+        date: now.subtract(const Duration(days: 3)),
+        type: CardioActivityType.walk,
+        durationMinutes: 25,
+        intensityZone: CardioIntensityZone.low,
+        estimatedCaloriesBurned: 102,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          ledgersStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          recoverySettingsStreamProvider
+              .overrideWith((ref) => Stream.value(const {})),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(prevCardio)),
+          exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const WorkoutSessionScreen(initialMode: 'cardio'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Complete & Save Cardio'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    // Default 35 min walk exceeds >10% over 30d max of 25 min -> spike flag shown!
+    expect(find.textContaining('Single-session spike guardrail'), findsOneWidget);
+    // Walk MET 3.5 * 70 kg * (35/60) = 142.9 -> ~143 kcal
+    expect(find.textContaining('kcal'), findsWidgets);
+    // Save button remains enabled (flags, never blocks!)
+    final btn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Complete & Save Cardio'),
+    );
+    expect(btn.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'OnboardingGoalScreen handles goal, timeline, and focused target updates without build-time errors',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final start = DateTime(2026, 3, 1);
+    final profile = UserProfile(
+      id: 'u1',
+      heightCm: 178,
+      weightKg: 82.0,
+      age: 28,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(null)),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const OnboardingGoalScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('DAILY CALORIE INTAKE'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    // Focus the Daily Intake TextField, then switch Timeline & Goal while auto mode active
+    final intakeField = find.widgetWithText(TextField, 'Daily Intake (kcal)');
+    await tester.ensureVisible(intakeField);
+    await tester.pumpAndSettle();
+    await tester.tap(intakeField);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Aggressive'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggressive'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Muscle Gain (Bulk)'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muscle Gain (Bulk)'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Engine Default'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Engine Default'), findsOneWidget);
+  });
+
+  testWidgets(
+      'SettingsScreen calorie dialog disposes TextEditingController cleanly inside GoRouter without _dependents.isEmpty crash',
+      (WidgetTester tester) async {
+    final fakeRepo = _FakeFitxRepository();
+    await tester.pumpWidget(
+      _buildRouterHarness(
+        navStyle: NavStyle.standard,
+        repoOverride: fakeRepo,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Plan renders with zero RenderFlex overflow too
+    await tester.tap(find.text('Plan').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+
+    // Save flow with focused text input
+    await tester.tap(find.text('Daily Calorie Intake'));
+    await tester.pumpAndSettle();
+    final dialogField = find.widgetWithText(TextField, 'Intake (kcal/day)');
+    await tester.tap(dialogField);
+    await tester.enterText(dialogField, '2150');
+    await tester.pump();
+    await tester.tap(find.text('Save Calories'));
+    await tester.pumpAndSettle();
+    expect(fakeRepo.lastCustomCalories, equals(2150.0));
+
+    // Reset Auto flow
+    await tester.tap(find.text('Daily Calorie Intake'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset Auto'));
+    await tester.pumpAndSettle();
+    expect(fakeRepo.resetCaloriesCalled, isTrue);
+
+    // Cancel flow
+    await tester.tap(find.text('Daily Calorie Intake'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'WorkoutPlanScreen toggles Weekly Plan and Monthly Plan (4 Wks) cleanly',
+      (WidgetTester tester) async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day)
+        .subtract(const Duration(days: 2));
+    final profile = UserProfile(
+      id: 'u1',
+      name: 'Alex',
+      heightCm: 178,
+      weightKg: 79.4,
+      age: 27,
+      sex: Sex.male,
+      activityLevel: ActivityLevel.moderate,
+      experienceLevel: ExperienceLevel.intermediate,
+      trainingDaysPerWeek: 4,
+      equipmentContext: EquipmentContext.gym,
+      unitPreference: UnitPreference.metric,
+      startDate: start,
+    );
+    final goal = Goal(
+      id: 'g1',
+      userId: 'u1',
+      goalType: GoalType.cut,
+      bodyTypePreset: BodyTypePreset.vTaper,
+      timelinePreference: TimelinePreference.sustainable,
+      dietType: DietType.highProtein,
+      currentDailyCalories: 2300,
+      createdDate: start,
+    );
+    final ledgers = [
+      MuscleLedger(
+        muscleGroup: MuscleGroup.shoulders,
+        weekStartDate: start,
+        completedSets: 4,
+        targetSets: 16,
+      ),
+      MuscleLedger(
+        muscleGroup: MuscleGroup.chest,
+        weekStartDate: start,
+        completedSets: 6,
+        targetSets: 14,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+          profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
+          goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
+          ledgersStreamProvider.overrideWith((ref) => Stream.value(ledgers)),
+          recoverySettingsStreamProvider.overrideWith(
+            (ref) => Stream.value({for (final m in MuscleGroup.values) m: 48}),
+          ),
+          skipAlertsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          plateauAlertsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          cardioSessionsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          extraActivitiesStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          checkpointsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          measurementsStreamProvider
+              .overrideWith((ref) => Stream.value(const [])),
+          exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: FitxTheme.dark(),
+          home: const WorkoutPlanScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Weekly Plan'), findsOneWidget);
+    expect(find.text('Monthly Plan (4 Wks)'), findsOneWidget);
+    expect(find.text('Rolling 7-Day Window'), findsOneWidget);
+
+    await tester.tap(find.text('Monthly Plan (4 Wks)'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('4-Week Plan'), findsOneWidget);
+    expect(find.text('4-Wk Volume'), findsOneWidget);
+    expect(find.textContaining('120 sets'), findsOneWidget);
+    expect(find.text('4-WEEK CONDITIONING & CARDIO TARGET'), findsOneWidget);
+    expect(find.text('NEXT 4 WEEKLY CHECKPOINTS'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('64 sets / 4 wks'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('64 sets / 4 wks'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Weekly Plan'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly Plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rolling 7-Day Window'), findsOneWidget);
+  });
 }
 
 class _FakeFitxRepository extends Fake implements FitxRepository {
+  double? lastCustomCalories;
+  bool resetCaloriesCalled = false;
+
   @override
   Future<void> runMaintenanceChecks({
     DateTime? nowOverride,
     bool forceWeeklyFeedbackCheck = false,
   }) async {}
+
+  @override
+  Future<void> updateCustomDailyCalories(double? calories) async {
+    if (calories == null) {
+      resetCaloriesCalled = true;
+    } else {
+      lastCustomCalories = calories;
+    }
+  }
 }
 
-Widget _buildRouterHarness({NavStyle navStyle = NavStyle.radial}) {
+Widget _buildRouterHarness({
+  NavStyle navStyle = NavStyle.radial,
+  _FakeFitxRepository? repoOverride,
+}) {
   final start = DateTime(2026, 3, 1);
   final profile = UserProfile(
     id: 'u1',
@@ -843,7 +1372,7 @@ Widget _buildRouterHarness({NavStyle navStyle = NavStyle.radial}) {
 
   return ProviderScope(
     overrides: [
-      repositoryProvider.overrideWithValue(_FakeFitxRepository()),
+      repositoryProvider.overrideWithValue(repoOverride ?? _FakeFitxRepository()),
       profileStreamProvider.overrideWith((ref) => Stream.value(profile)),
       goalStreamProvider.overrideWith((ref) => Stream.value(goal)),
       ledgersStreamProvider.overrideWith((ref) => Stream.value(ledgers)),
@@ -860,6 +1389,8 @@ Widget _buildRouterHarness({NavStyle navStyle = NavStyle.radial}) {
       measurementsStreamProvider.overrideWith((ref) => Stream.value(const [])),
       exercisesStreamProvider.overrideWith((ref) => Stream.value(const [])),
       sessionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      cardioSessionsStreamProvider
+          .overrideWith((ref) => Stream.value(const [])),
       extraActivitiesStreamProvider
           .overrideWith((ref) => Stream.value(const [])),
       checkpointsStreamProvider.overrideWith((ref) => Stream.value(const [])),

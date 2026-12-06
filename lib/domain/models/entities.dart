@@ -14,9 +14,10 @@ class UserProfile {
     required this.activityLevel,
     required this.experienceLevel,
     required this.trainingDaysPerWeek,
-    required this.equipmentContext,
+    this.equipmentContext = EquipmentContext.gym,
     required this.unitPreference,
     required this.startDate,
+    this.hasPullUpBar = true,
     this.notificationsEnabled = true,
     this.navStyle = NavStyle.standard,
     this.radialHapticsEnabled = true,
@@ -35,6 +36,7 @@ class UserProfile {
   final EquipmentContext equipmentContext;
   final UnitPreference unitPreference;
   final DateTime startDate;
+  final bool hasPullUpBar;
   final bool notificationsEnabled;
   final NavStyle navStyle;
   final bool radialHapticsEnabled;
@@ -54,6 +56,7 @@ class UserProfile {
     EquipmentContext? equipmentContext,
     UnitPreference? unitPreference,
     DateTime? startDate,
+    bool? hasPullUpBar,
     bool? notificationsEnabled,
     NavStyle? navStyle,
     bool? radialHapticsEnabled,
@@ -72,6 +75,7 @@ class UserProfile {
       equipmentContext: equipmentContext ?? this.equipmentContext,
       unitPreference: unitPreference ?? this.unitPreference,
       startDate: startDate ?? this.startDate,
+      hasPullUpBar: hasPullUpBar ?? this.hasPullUpBar,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       navStyle: navStyle ?? this.navStyle,
       radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
@@ -95,6 +99,7 @@ class UserProfile {
           equipmentContext == other.equipmentContext &&
           unitPreference == other.unitPreference &&
           startDate == other.startDate &&
+          hasPullUpBar == other.hasPullUpBar &&
           notificationsEnabled == other.notificationsEnabled &&
           navStyle == other.navStyle &&
           radialHapticsEnabled == other.radialHapticsEnabled &&
@@ -114,6 +119,7 @@ class UserProfile {
         equipmentContext,
         unitPreference,
         startDate,
+        hasPullUpBar,
         notificationsEnabled,
         navStyle,
         radialHapticsEnabled,
@@ -322,6 +328,7 @@ class Exercise {
     required this.secondaryMuscles,
     required this.equipmentNeeded,
     required this.difficulty,
+    this.bodyweightProgressionTier,
     this.isDeadlift = false,
     this.isCompound = false,
   });
@@ -332,6 +339,7 @@ class Exercise {
   final List<MuscleGroup> secondaryMuscles;
   final ExerciseEquipment equipmentNeeded;
   final ExerciseDifficulty difficulty;
+  final int? bodyweightProgressionTier;
   final bool isDeadlift;
   final bool isCompound;
 
@@ -345,6 +353,7 @@ class Exercise {
           listEquals(secondaryMuscles, other.secondaryMuscles) &&
           equipmentNeeded == other.equipmentNeeded &&
           difficulty == other.difficulty &&
+          bodyweightProgressionTier == other.bodyweightProgressionTier &&
           isDeadlift == other.isDeadlift &&
           isCompound == other.isCompound;
 
@@ -356,6 +365,7 @@ class Exercise {
         Object.hashAll(secondaryMuscles),
         equipmentNeeded,
         difficulty,
+        bodyweightProgressionTier,
         isDeadlift,
         isCompound,
       );
@@ -891,4 +901,56 @@ class MuscleRecoverySetting {
 
   @override
   int get hashCode => Object.hash(muscleGroup, recoveryHours);
+}
+
+@immutable
+class CardioSession {
+  const CardioSession({
+    required this.id,
+    required this.date,
+    required this.type,
+    required this.durationMinutes,
+    this.distanceKm,
+    required this.intensityZone,
+    required this.estimatedCaloriesBurned,
+    this.notes,
+  });
+
+  final String id;
+  final DateTime date;
+  final CardioActivityType type;
+  final double durationMinutes;
+  final double? distanceKm;
+  final CardioIntensityZone intensityZone;
+  final double estimatedCaloriesBurned;
+  final String? notes;
+
+  /// Pace in min/km when distanceKm is tracked.
+  double? get paceMinPerKm =>
+      (distanceKm != null && distanceKm! > 0) ? durationMinutes / distanceKm! : null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CardioSession &&
+          id == other.id &&
+          date == other.date &&
+          type == other.type &&
+          durationMinutes == other.durationMinutes &&
+          distanceKm == other.distanceKm &&
+          intensityZone == other.intensityZone &&
+          estimatedCaloriesBurned == other.estimatedCaloriesBurned &&
+          notes == other.notes;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        date,
+        type,
+        durationMinutes,
+        distanceKm,
+        intensityZone,
+        estimatedCaloriesBurned,
+        notes,
+      );
 }

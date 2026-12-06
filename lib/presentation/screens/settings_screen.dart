@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../data/repositories/fitx_repository.dart';
 import '../../domain/calc/calc_constants.dart';
+import '../../domain/calc/plan_calc.dart';
 import '../../domain/calc/unit_converter.dart';
+import '../../domain/models/entities.dart';
 import '../../domain/models/enums.dart';
 import '../widgets/fitx_components.dart';
 
@@ -20,6 +23,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileStreamProvider).valueOrNull;
     final goal = ref.watch(goalStreamProvider).valueOrNull;
+    final plan = ref.watch(computedPlanProvider);
+    final measuredBf = ref.watch(latestBodyFatProvider)?.bodyFatPercent;
     final recovery = ref.watch(recoverySettingsStreamProvider).valueOrNull ?? {};
 
     if (profile == null || goal == null) {
@@ -72,6 +77,32 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   trailing: const Icon(Icons.chevron_right, size: 18),
                   onTap: () => context.push('/onboarding/goal?edit=true'),
+                ),
+                const Divider(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Daily Calorie Intake',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    plan == null
+                        ? '${goal.currentDailyCalories.round()} kcal / day'
+                        : '${goal.currentDailyCalories.round()} kcal/day · ${plan.projectedWeeks} wks · '
+                            '${plan.proteinGrams.round()}g P / ${plan.carbGrams.round()}g C / ${plan.fatGrams.round()}g F',
+                    style: const TextStyle(
+                      color: FitxColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.edit_outlined, size: 18),
+                  onTap: () => _openCalorieEditorDialog(
+                    context,
+                    repo: repo,
+                    profile: profile,
+                    goal: goal,
+                    measuredBf: measuredBf,
+                  ),
                 ),
               ],
             ),
@@ -282,6 +313,23 @@ class SettingsScreen extends ConsumerWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
+                    'Pull-Up Bar Available (Home)',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'When Off in Home mode, Back avoids bar pull-ups and uses inverted/band/floor options',
+                    style: TextStyle(
+                      color: FitxColors.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  value: profile.hasPullUpBar,
+                  onChanged: repo.updateHasPullUpBar,
+                ),
+                const Divider(height: 22),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
                     'Local Notifications',
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
@@ -348,6 +396,179 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openCalorieEditorDialog(
+    BuildContext context, {
+    required FitxRepository repo,
+    required UserProfile profile,
+    required Goal goal,
+    required double? measuredBf,
+  }) async {
+    final result = await showDialog<({bool resetAuto, double? calories})>(
+      context: context,
+      builder: (_) => _CalorieEditorDialog(
+        profile: profile,
+        goal: goal,
+        measuredBf: measuredBf,
+      ),
+    );
+    if (result == null) return;
+    if (result.resetAuto) {
+      await repo.updateCustomDailyCalories(null);
+    } else if (result.calories != null) {
+      await repo.updateCustomDailyCalories(result.calories);
+    }
+  }
+}
+
+class _CalorieEditorDialog extends StatefulWidget {
+  const _CalorieEditorDialog({
+    required this.profile,
+    required this.goal,
+    required this.measuredBf,
+  });
+
+  final UserProfile profile;
+  final Goal goal;
+  final double? measuredBf;
+
+  @override
+  State<_CalorieEditorDialog> createState() => _CalorieEditorDialogState();
+}
+
+class _CalorieEditorDialogState extends State<_CalorieEditorDialog> {
+  late double _draftCalories;
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftCalories = widget.goal.currentDailyCalories.clamp(1200.0, 4500.0);
+    _controller = TextEditingController(
+      text: _draftCalories.round().toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setDraft(double calories) {
+    final clamped = calories.clamp(1200.0, 4500.0);
+    setState(() {
+      _draftCalories = clamped;
+      _controller.text = clamped.round().toString();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formulaDefault = PlanCalc.computePlan(
+      profile: widget.profile,
+      goal: widget.goal,
+      measuredBodyFatPercent: widget.measuredBf,
+    ).targetDailyCalories;
+    final livePlan = PlanCalc.computePlan(
+      profile: widget.profile,
+      goal: widget.goal,
+      measuredBodyFatPercent: widget.measuredBf,
+      overrideDailyCalories: _draftCalories,
+    );
+
+    return AlertDialog(
+      title: const Text('Daily Calorie Intake'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Engine recommended: ${formulaDefault.round()} kcal · TDEE ${livePlan.tdee.round()} kcal',
+              style: const TextStyle(
+                color: FitxColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Intake (kcal/day)',
+                      isDense: true,
+                    ),
+                    onChanged: (v) {
+                      final parsed = double.tryParse(v.trim());
+                      if (parsed != null && parsed >= 1200 && parsed <= 4500) {
+                        setState(() => _draftCalories = parsed);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton(
+                  onPressed: () => _setDraft(_draftCalories - 100),
+                  child: const Text('-100'),
+                ),
+                const SizedBox(width: 4),
+                OutlinedButton(
+                  onPressed: () => _setDraft(_draftCalories + 100),
+                  child: const Text('+100'),
+                ),
+              ],
+            ),
+            Slider(
+              value: _draftCalories.clamp(1200.0, 4500.0),
+              min: 1200,
+              max: 4500,
+              divisions: 132,
+              onChanged: (v) => _setDraft((v / 25).round() * 25.0),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Weeks needed: ${livePlan.projectedWeeks} wks (${UnitConverter.formatWeightDelta(livePlan.weeklyWeightChangeKg, widget.profile.unitPreference)}/wk)',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+                color: FitxColors.primary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Macros: ${livePlan.proteinGrams.round()}g P · ${livePlan.carbGrams.round()}g C · ${livePlan.fatGrams.round()}g F',
+              style: const TextStyle(
+                color: FitxColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(
+            (resetAuto: true, calories: null),
+          ),
+          child: const Text('Reset Auto'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            (resetAuto: false, calories: _draftCalories),
+          ),
+          child: const Text('Save Calories'),
+        ),
+      ],
     );
   }
 }

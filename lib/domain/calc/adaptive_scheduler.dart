@@ -3,6 +3,25 @@ import 'dart:math' as math;
 import '../models/entities.dart';
 import '../models/enums.dart';
 import 'calc_constants.dart';
+import 'cardio_calc.dart';
+
+class CardioSuggestion {
+  const CardioSuggestion({
+    required this.shouldPrioritizeCardio,
+    required this.recommendedType,
+    required this.recommendedZone,
+    required this.recommendedDurationMinutes,
+    required this.priority,
+    required this.reason,
+  });
+
+  final bool shouldPrioritizeCardio;
+  final CardioActivityType recommendedType;
+  final CardioIntensityZone recommendedZone;
+  final int recommendedDurationMinutes;
+  final GoalPriorityLevel priority;
+  final String reason;
+}
 
 class MuscleReadinessItem {
   const MuscleReadinessItem({
@@ -26,12 +45,17 @@ class NextSessionRecommendation {
     required this.volumeBehindMuscles,
     required this.recoveringMuscles,
     required this.recommendedSetsPerMuscle,
+    this.cardioSuggestion,
   });
 
   final List<MuscleReadinessItem> suggestedMuscles;
   final List<MuscleReadinessItem> volumeBehindMuscles;
   final List<MuscleReadinessItem> recoveringMuscles;
   final Map<MuscleGroup, int> recommendedSetsPerMuscle;
+  final CardioSuggestion? cardioSuggestion;
+
+  bool get isCardioPrimary =>
+      cardioSuggestion?.shouldPrioritizeCardio ?? false;
 }
 
 /// Deterministic rolling-ledger adaptive scheduler (Section 5).
@@ -90,14 +114,17 @@ class AdaptiveScheduler {
     );
   }
 
-  /// Suggests the next session's muscle groups:
-  /// Furthest behind target (targetSets + carriedForward - completedSets - bonusSets,
-  /// highest first) AND recovered (>= configured recovery hours since last trained).
+  /// Suggests the next session:
+  /// Evaluates BOTH muscle resistance ledger and parallel cardio ledger weighted
+  /// by GoalType (Section 7): `stamina` and `cut` prioritize cardio ahead of
+  /// resistance when cardio sessions remain due for the rolling week.
   static NextSessionRecommendation suggestNextSession({
     required List<MuscleLedger> ledgers,
     required Map<MuscleGroup, int> recoveryHoursByMuscle,
     required int trainingDaysPerWeek,
     required DateTime now,
+    GoalType? goalType,
+    CardioLedger? cardioLedger,
   }) {
     final items = ledgers.map((ledger) {
       final reqHours = recoveryHoursByMuscle[ledger.muscleGroup] ??
@@ -134,19 +161,18 @@ class AdaptiveScheduler {
     final behindRecovered =
         recoveredCandidates.where((i) => i.deficitSets > 0.05).toList();
 
-    final maxGroups = trainingDaysPerWeek <= 3
+    final effectiveMaxGroups = goalType == GoalType.stamina
         ? 4
-        : (trainingDaysPerWeek == 4 ? 3 : 3);
+        : (trainingDaysPerWeek <= 3 ? 4 : 3);
 
     final selected = (behindRecovered.isNotEmpty
             ? behindRecovered
             : recoveredCandidates)
-        .take(maxGroups)
+        .take(effectiveMaxGroups)
         .toList();
 
     final recommendedSets = <MuscleGroup, int>{};
     for (final item in selected) {
-      // Minimum 2 sessions/week target -> recommend half of remaining deficit (min 2, max 6)
       final remaining = item.deficitSets;
       final setsForSession = remaining <= 0
           ? 2
@@ -154,11 +180,95 @@ class AdaptiveScheduler {
       recommendedSets[item.ledger.muscleGroup] = setsForSession;
     }
 
+    CardioSuggestion? cardioSuggestion;
+    if (goalType != null && cardioLedger != null) {
+      cardioSuggestion = _buildCardioSuggestion(
+        goalType: goalType,
+        cardioLedger: cardioLedger,
+        hasResistanceBehind: behindRecovered.isNotEmpty,
+      );
+    }
+
     return NextSessionRecommendation(
       suggestedMuscles: selected,
       volumeBehindMuscles: behind,
       recoveringMuscles: recovering,
       recommendedSetsPerMuscle: recommendedSets,
+      cardioSuggestion: cardioSuggestion,
+    );
+  }
+
+  static CardioSuggestion _buildCardioSuggestion({
+    required GoalType goalType,
+    required CardioLedger cardioLedger,
+    required bool hasResistanceBehind,
+  }) {
+    final prof = cardioLedger.profile;
+    final behindCardio = cardioLedger.remainingSessions > 0;
+    final canDoHigh = prof.allowHighIntensity &&
+        !cardioLedger.isDangerAcwr &&
+        cardioLedger.highIntensitySessionsThisWeek <
+            prof.maxHighIntensityPerWeek &&
+        cardioLedger.lowOrModerateSessionsThisWeek >= 2;
+
+    final CardioActivityType recType;
+    final CardioIntensityZone recZone;
+    final int recMinutes;
+
+    if (cardioLedger.isDangerAcwr) {
+      recType = CardioActivityType.walk;
+      recZone = CardioIntensityZone.low;
+      recMinutes = 25;
+    } else if (goalType == GoalType.stamina) {
+      if (canDoHigh) {
+        recType = CardioActivityType.run;
+        recZone = CardioIntensityZone.high;
+        recMinutes = 30;
+      } else {
+        recType = CardioActivityType.jog;
+        recZone = CardioIntensityZone.low;
+        recMinutes = 40;
+      }
+    } else if (goalType == GoalType.cut) {
+      if (canDoHigh && cardioLedger.completedSessionsThisWeek == 3) {
+        recType = CardioActivityType.stairClimb;
+        recZone = CardioIntensityZone.moderate;
+        recMinutes = 30;
+      } else {
+        recType = CardioActivityType.walk;
+        recZone = CardioIntensityZone.low;
+        recMinutes = 40;
+      }
+    } else if (goalType == GoalType.bulk) {
+      recType = CardioActivityType.walk;
+      recZone = CardioIntensityZone.low;
+      recMinutes = 25;
+    } else {
+      recType = canDoHigh ? CardioActivityType.jog : CardioActivityType.walk;
+      recZone =
+          canDoHigh ? CardioIntensityZone.moderate : CardioIntensityZone.low;
+      recMinutes = 30;
+    }
+
+    final isHighCardioGoal =
+        goalType == GoalType.stamina || goalType == GoalType.cut;
+    final shouldPrioritize = !cardioLedger.trainedToday &&
+        behindCardio &&
+        (isHighCardioGoal || !hasResistanceBehind);
+
+    final reason = cardioLedger.isDangerAcwr
+        ? 'ACWR is in danger zone (>1.50) — keep conditioning to light recovery walking only.'
+        : shouldPrioritize
+            ? '${goalType.label} prioritizes cardio (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions done this week).'
+            : '${prof.cardioPriority.label} cardio priority (${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} this week).';
+
+    return CardioSuggestion(
+      shouldPrioritizeCardio: shouldPrioritize,
+      recommendedType: recType,
+      recommendedZone: recZone,
+      recommendedDurationMinutes: recMinutes,
+      priority: prof.cardioPriority,
+      reason: reason,
     );
   }
 

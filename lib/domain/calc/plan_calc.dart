@@ -4,7 +4,9 @@ import '../models/entities.dart';
 import '../models/enums.dart';
 import 'adaptive_scheduler.dart';
 import 'body_metrics_calc.dart';
+import 'bodyweight_ladder.dart';
 import 'calc_constants.dart';
+import 'cardio_calc.dart';
 import 'strength_calc.dart';
 import 'volume_calc.dart';
 
@@ -51,6 +53,7 @@ class PlannedSessionExercise {
     required this.targetRepsLabel,
     required this.targetWeightKg,
     required this.progressionReason,
+    this.ladderStatus,
   });
 
   final Exercise exercise;
@@ -58,6 +61,7 @@ class PlannedSessionExercise {
   final String targetRepsLabel;
   final double? targetWeightKg;
   final String progressionReason;
+  final BodyweightLadderStatus? ladderStatus;
 }
 
 class ComputedPlan {
@@ -77,6 +81,7 @@ class ComputedPlan {
     required this.dietBreaks,
     required this.checkpoints,
     required this.weeklyVolumeTargets,
+    required this.conditioningProfile,
     required this.explanationLines,
   });
 
@@ -95,6 +100,7 @@ class ComputedPlan {
   final List<DietBreakWindow> dietBreaks;
   final List<PlanCheckpoint> checkpoints;
   final List<WeeklyVolumeTarget> weeklyVolumeTargets;
+  final GoalConditioningProfile conditioningProfile;
   final List<String> explanationLines;
 
   double get proteinGrams => nutritionTarget.proteinGrams;
@@ -683,10 +689,16 @@ class PlanCalc {
       '${nutRes.target.fatGrams.round()}g F (≥0.5 g/kg hormonal floor).',
     );
 
-    // 7. Weekly Volume Targets (clamped <= 22 sets/week)
+    // 7. Weekly Volume Targets + Conditioning Profile (Section 6 & 7)
     final weeklyVolumeTargets = VolumeCalc.computeWeeklyVolumeTargets(
       experienceLevel: profile.experienceLevel,
       bodyTypePreset: goal.bodyTypePreset,
+      goalType: goal.goalType,
+    );
+    final conditioningProfile =
+        CardioCalc.conditioningProfileForGoal(goal.goalType);
+    explanations.add(
+      'Conditioning (${conditioningProfile.cardioPriority.label} priority · ${conditioningProfile.frequencyRangeLabel}): ${conditioningProfile.guidanceNote}',
     );
 
     return ComputedPlan(
@@ -705,18 +717,20 @@ class PlanCalc {
       dietBreaks: dietBreaks,
       checkpoints: checkpoints,
       weeklyVolumeTargets: weeklyVolumeTargets,
+      conditioningProfile: conditioningProfile,
       explanationLines: explanations,
     );
   }
 
   /// Builds concrete exercise prescriptions (exercises, sets x reps, progressed
-  /// target weight) for the suggested next session on the Workout Plan screen.
+  /// target weight & Bodyweight Ladder tier upgrades) for the next session.
   static List<PlannedSessionExercise> buildSuggestedSessionExercises({
     required NextSessionRecommendation recommendation,
     required List<Exercise> catalog,
     required EquipmentContext equipmentContext,
     required ExperienceLevel experienceLevel,
     required List<SessionLog> sessionHistory,
+    bool hasPullUpBar = true,
   }) {
     final planned = <PlannedSessionExercise>[];
     final pickedIds = <String>{};
@@ -728,12 +742,15 @@ class PlanCalc {
       final totalSets =
           recommendation.recommendedSetsPerMuscle[group] ?? 3;
 
-      // Filter primary matches matching equipment context
+      // Filter primary matches matching equipment context & pull-up bar access
       final candidates = catalog
           .where(
             (e) =>
                 e.primaryMuscle == group &&
-                e.equipmentNeeded.matchesContext(equipmentContext) &&
+                e.equipmentNeeded.matchesContext(
+                  equipmentContext,
+                  hasPullUpBar: hasPullUpBar,
+                ) &&
                 !pickedIds.contains(e.id),
           )
           .toList()
@@ -752,7 +769,26 @@ class PlanCalc {
       final desiredCount = totalSets >= 5 && candidates.length >= 2 ? 2 : 1;
 
       for (var i = 0; i < desiredCount; i++) {
-        final ex = candidates[i];
+        var ex = candidates[i];
+        var ladderStatus = BodyweightLadderCalc.evaluateProgression(
+          exercise: ex,
+          sessionHistory: ascSessions,
+          equipmentContext: equipmentContext,
+          hasPullUpBar: hasPullUpBar,
+        );
+        if (ladderStatus != null &&
+            ladderStatus.readyToAdvance &&
+            ladderStatus.nextExercise != null &&
+            !pickedIds.contains(ladderStatus.nextExercise!.id)) {
+          ex = ladderStatus.nextExercise!;
+          ladderStatus = BodyweightLadderCalc.evaluateProgression(
+            exercise: ex,
+            sessionHistory: ascSessions,
+            equipmentContext: equipmentContext,
+            hasPullUpBar: hasPullUpBar,
+          );
+        }
+
         pickedIds.add(ex.id);
         final setsForEx = desiredCount == 1
             ? totalSets
@@ -763,7 +799,14 @@ class PlanCalc {
         String repsLabel = ex.isCompound ? '6–10' : '10–14';
         String progReason;
 
-        if (lastEntry != null && lastEntry.sets.isNotEmpty) {
+        if (ex.equipmentNeeded == ExerciseEquipment.bodyweightOnly ||
+            ex.equipmentNeeded == ExerciseEquipment.bodyweightPlusBar) {
+          repsLabel = ladderStatus != null
+              ? '10–${ladderStatus.repCeiling}'
+              : '10–15';
+          progReason = ladderStatus?.reason ??
+              'Bodyweight rep progression — aim near technical failure.';
+        } else if (lastEntry != null && lastEntry.sets.isNotEmpty) {
           final lastTopWeight = lastEntry.sets
               .map((s) => s.weightKg)
               .reduce(math.max);
@@ -798,6 +841,7 @@ class PlanCalc {
             targetRepsLabel: repsLabel,
             targetWeightKg: targetWeightKg,
             progressionReason: progReason,
+            ladderStatus: ladderStatus,
           ),
         );
       }

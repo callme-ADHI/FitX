@@ -120,7 +120,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/log',
-                builder: (context, state) => const WorkoutSessionScreen(),
+                builder: (context, state) => WorkoutSessionScreen(
+                  initialMode: state.uri.queryParameters['mode'],
+                  manualPick: state.uri.queryParameters['pick'] == 'true',
+                ),
                 routes: [
                   GoRoute(
                     path: 'extra',
@@ -136,7 +139,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/progress',
-                builder: (context, state) => const ProgressTrackerScreen(),
+                builder: (context, state) => ProgressTrackerScreen(
+                  initialTabIndex:
+                      int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0,
+                ),
               ),
             ],
           ),

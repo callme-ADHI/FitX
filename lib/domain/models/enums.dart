@@ -42,21 +42,40 @@ enum EquipmentContext {
 }
 
 enum ExerciseEquipment {
+  bodyweightOnly('Bodyweight Only'),
+  bodyweightPlusBar('Pull-Up Bar'),
   gym('Gym'),
-  home('Home'),
-  bodyweight('Bodyweight'),
+  home('Home / Bands / DBs'),
   either('Gym / Home');
 
   const ExerciseEquipment(this.label);
   final String label;
 
-  bool matchesContext(EquipmentContext context) {
+  static ExerciseEquipment fromStorage(String raw) {
+    return switch (raw) {
+      'bodyweight' || 'bodyweightOnly' || 'bodyweight_only' =>
+        ExerciseEquipment.bodyweightOnly,
+      'bodyweightPlusBar' || 'bodyweight_plus_bar' =>
+        ExerciseEquipment.bodyweightPlusBar,
+      'home' => ExerciseEquipment.home,
+      'either' => ExerciseEquipment.either,
+      _ => ExerciseEquipment.gym,
+    };
+  }
+
+  bool matchesContext(
+    EquipmentContext context, {
+    bool hasPullUpBar = true,
+  }) {
     return switch (context) {
       EquipmentContext.gym => true,
-      EquipmentContext.home =>
-        this == ExerciseEquipment.home ||
-            this == ExerciseEquipment.bodyweight ||
-            this == ExerciseEquipment.either,
+      EquipmentContext.home => switch (this) {
+          ExerciseEquipment.bodyweightOnly => true,
+          ExerciseEquipment.bodyweightPlusBar => hasPullUpBar,
+          ExerciseEquipment.home => true,
+          ExerciseEquipment.either => true,
+          ExerciseEquipment.gym => false,
+        },
     };
   }
 }
@@ -208,5 +227,50 @@ enum OneRmFormula {
   brzycki('Brzycki');
 
   const OneRmFormula(this.label);
+  final String label;
+}
+
+enum BodyweightLadderGroup {
+  push('Push Ladder', 20),
+  pull('Pull Ladder', 12),
+  squat('Squat Ladder', 20),
+  core('Core Ladder', 20);
+
+  const BodyweightLadderGroup(this.label, this.repCeiling);
+  final String label;
+  final int repCeiling;
+}
+
+enum CardioIntensityZone {
+  low('Low · Zone 2'),
+  moderate('Moderate'),
+  high('High · Intervals');
+
+  const CardioIntensityZone(this.label);
+  final String label;
+}
+
+enum CardioActivityType {
+  walk('Walking (Brisk)', 3.5, CardioIntensityZone.low),
+  jog('Jogging', 7.0, CardioIntensityZone.moderate),
+  run('Running (8–10 km/h)', 9.8, CardioIntensityZone.high),
+  fastRun('Running (>10 km/h)', 11.5, CardioIntensityZone.high),
+  jumpRope('Jump Rope', 11.0, CardioIntensityZone.high),
+  bodyweightHIIT('Bodyweight HIIT Circuit', 8.0, CardioIntensityZone.high),
+  stairClimb('Stair Climbing', 8.0, CardioIntensityZone.moderate);
+
+  const CardioActivityType(this.label, this.met, this.defaultZone);
+  final String label;
+  final double met;
+  final CardioIntensityZone defaultZone;
+}
+
+enum GoalPriorityLevel {
+  highest('Highest'),
+  high('High'),
+  moderate('Moderate'),
+  low('Low');
+
+  const GoalPriorityLevel(this.label);
   final String label;
 }

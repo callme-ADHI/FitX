@@ -128,7 +128,7 @@ class CalcConstants {
   static const double recompFemaleFitnessBfThreshold = 24.0;
   static const double recompMinProteinGPerKg = 2.0;
 
-  // Feedback loop (Section 8)
+  // Feedback loop (Section 8 & 9)
   static const double feedbackDeadbandRatio = 0.20;
   static const double feedbackCalorieStepLow = 125.0; // within 100-150 kcal/day
   static const double feedbackCalorieStepProtectMuscle = 150.0; // 100-150 kcal/day
@@ -136,6 +136,23 @@ class CalcConstants {
   static const int plateauSessionStagnationThreshold = 2;
   static const int plateauWeekStagnationThreshold = 3;
   static const double overtrainingDropPercentThreshold = 0.10;
+
+  // Bodyweight Progression Ladders (Section 3)
+  static const int ladderConsecutiveSessionsRequired = 2;
+  static const int ladderPushCoreSquatRepCeiling = 20;
+  static const int ladderPullRepCeiling = 12;
+
+  // Cardio & Conditioning guardrails (Section 7)
+  static const double acwrSweetSpotMin = 0.80;
+  static const double acwrSweetSpotMax = 1.30;
+  static const double acwrDangerThreshold = 1.50;
+  static const double singleSessionSpikeThresholdRatio = 0.10; // >10% longer/further
+  static const int maintainCardioMinutesConvention = 150;
+  static const double staminaResistanceMultiplierOverride = 0.7;
+  static const double cutResistanceMultiplierCap = 1.0;
+  static const double staminaPolarizedLowShare = 0.80;
+  static const double staminaPolarizedHighShare = 0.20;
+  static const int cardioPlateauSessionCount = 3;
 
   // Static food-source guidance per DietType (Section 7 Step 4)
   static const Map<DietType, ({String protein, String carbs, String fats, String notes})>

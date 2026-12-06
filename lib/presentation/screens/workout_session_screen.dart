@@ -8,6 +8,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/seed/exercise_catalog.dart';
+import '../../domain/calc/bodyweight_ladder.dart';
+import '../../domain/calc/cardio_calc.dart';
 import '../../domain/calc/strength_calc.dart';
 import '../../domain/calc/unit_converter.dart';
 import '../../domain/models/entities.dart';
@@ -34,7 +36,14 @@ class _DraftExercise {
 /// filter 240+ curated exercises by equipment context, log sets/reps/weight/RPE
 /// with progressive overload guidance, and use a manual-start rest timer.
 class WorkoutSessionScreen extends ConsumerStatefulWidget {
-  const WorkoutSessionScreen({super.key});
+  const WorkoutSessionScreen({
+    super.key,
+    this.initialMode,
+    this.manualPick = false,
+  });
+
+  final String? initialMode;
+  final bool manualPick;
 
   @override
   ConsumerState<WorkoutSessionScreen> createState() =>
@@ -45,6 +54,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   final Set<MuscleGroup> _selectedMuscles = <MuscleGroup>{};
   final List<_DraftExercise> _loggedExercises = <_DraftExercise>[];
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _cardioMinutesController =
+      TextEditingController(text: '35');
+  final TextEditingController _cardioDistanceController =
+      TextEditingController();
+
+  bool _isCardioMode = false;
+  CardioActivityType _cardioType = CardioActivityType.walk;
+  CardioIntensityZone _cardioZone = CardioActivityType.walk.defaultZone;
 
   bool _seededFromSuggestion = false;
   bool _persistentSoreness = false;
@@ -57,9 +74,43 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
   bool _timerRunning = false;
 
   @override
+  void initState() {
+    super.initState();
+    _applyRouteIntent(resetSelection: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant WorkoutSessionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialMode != widget.initialMode ||
+        oldWidget.manualPick != widget.manualPick) {
+      _applyRouteIntent(resetSelection: true);
+    }
+  }
+
+  void _applyRouteIntent({required bool resetSelection}) {
+    if (widget.initialMode == 'cardio') {
+      _isCardioMode = true;
+      _seededFromSuggestion = true;
+    } else if (widget.initialMode == 'resistance') {
+      _isCardioMode = false;
+      if (resetSelection) {
+        _seededFromSuggestion = false;
+        _selectedMuscles.clear();
+      }
+    } else if (widget.manualPick) {
+      _isCardioMode = false;
+      _seededFromSuggestion = true;
+      _selectedMuscles.clear();
+    }
+  }
+
+  @override
   void dispose() {
     _restTimer?.cancel();
     _searchController.dispose();
+    _cardioMinutesController.dispose();
+    _cardioDistanceController.dispose();
     super.dispose();
   }
 
@@ -198,29 +249,84 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     }
   }
 
+  Future<void> _saveCardio(UserProfile profile) async {
+    final mins = double.tryParse(_cardioMinutesController.text.trim());
+    if (mins == null || mins <= 0 || _saving) return;
+
+    final rawDist = double.tryParse(_cardioDistanceController.text.trim());
+    final distKm = (rawDist != null && rawDist > 0)
+        ? UnitConverter.fromInputDistance(rawDist, profile.unitPreference)
+        : null;
+
+    setState(() => _saving = true);
+    try {
+      final spike = await ref.read(repositoryProvider).logCardioSession(
+            type: _cardioType,
+            durationMinutes: mins,
+            distanceKm: distKm,
+            zoneOverride: _cardioZone,
+          );
+      if (!mounted) return;
+      _cardioDistanceController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            spike.isSpike
+                ? 'Cardio saved (${_cardioType.label}). Caution: ${spike.reason}'
+                : 'Cardio saved (${_cardioType.label}, ${mins.round()} min) & conditioning ledger updated.',
+          ),
+        ),
+      );
+      context.go('/dashboard');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileStreamProvider).valueOrNull;
     final equipment = ref.watch(effectiveEquipmentContextProvider);
     final nextSession = ref.watch(nextSessionRecommendationProvider);
     final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
+    final cardioSessions =
+        ref.watch(cardioSessionsStreamProvider).valueOrNull ?? [];
+    final cardioLedger = ref.watch(cardioLedgerProvider);
 
     if (profile == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    if (!_seededFromSuggestion &&
-        nextSession != null &&
-        nextSession.suggestedMuscles.isNotEmpty) {
+    if (!_seededFromSuggestion && nextSession != null) {
       _seededFromSuggestion = true;
-      _selectedMuscles.addAll(
-        nextSession.suggestedMuscles.map((m) => m.ledger.muscleGroup),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.initialMode == null &&
+            !widget.manualPick &&
+            nextSession.isCardioPrimary &&
+            nextSession.cardioSuggestion != null) {
+          setState(() {
+            _isCardioMode = true;
+            _cardioType = nextSession.cardioSuggestion!.recommendedType;
+            _cardioZone = nextSession.cardioSuggestion!.recommendedZone;
+            _cardioMinutesController.text =
+                nextSession.cardioSuggestion!.recommendedDurationMinutes
+                    .toString();
+          });
+        } else if (nextSession.suggestedMuscles.isNotEmpty) {
+          setState(() {
+            _selectedMuscles.addAll(
+              nextSession.suggestedMuscles.map((m) => m.ledger.muscleGroup),
+            );
+          });
+        }
+      });
     }
 
     final filteredExercises = ExerciseCatalog.filter(
       targetMuscles: _selectedMuscles,
       equipmentContext: equipment,
+      hasPullUpBar: profile.hasPullUpBar,
       query: _searchController.text,
     );
 
@@ -264,10 +370,54 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
         children: [
-          // Manual-start rest timer
-          FitxCard(
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Resistance')),
+                  selected: !_isCardioMode,
+                  selectedColor: FitxColors.primary,
+                  backgroundColor: FitxColors.surfaceVariant,
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: !_isCardioMode
+                        ? FitxColors.textPrimary
+                        : FitxColors.textSecondary,
+                  ),
+                  onSelected: (_) => setState(() => _isCardioMode = false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Cardio / Conditioning')),
+                  selected: _isCardioMode,
+                  selectedColor: FitxColors.primary,
+                  backgroundColor: FitxColors.surfaceVariant,
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _isCardioMode
+                        ? FitxColors.textPrimary
+                        : FitxColors.textSecondary,
+                  ),
+                  onSelected: (_) => setState(() => _isCardioMode = true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          if (_isCardioMode)
+            ..._buildCardioSection(
+              profile: profile,
+              cardioSessions: cardioSessions,
+              cardioLedger: cardioLedger,
+            )
+          else ...[
+            // Manual-start rest timer
+            FitxCard(
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,6 +551,13 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                 return est > acc ? est : acc;
               });
 
+              final ladder = BodyweightLadderCalc.evaluateProgression(
+                exercise: draft.exercise,
+                sessionHistory: sessions,
+                equipmentContext: equipment,
+                hasPullUpBar: profile.hasPullUpBar,
+              );
+
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: FitxCard(
@@ -448,14 +605,47 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${overload.headline} — e1RM: ${UnitConverter.formatWeight(bestCurrentEstimate, profile.unitPreference)}'
-                          '${draft.exercise.isDeadlift ? ' (conservative estimate)' : ''}',
+                          ladder != null
+                              ? ladder.reason
+                              : '${overload.headline} — e1RM: ${UnitConverter.formatWeight(bestCurrentEstimate, profile.unitPreference)}'
+                                  '${draft.exercise.isDeadlift ? ' (conservative estimate)' : ''}',
                           style: const TextStyle(
                             color: FitxColors.textSecondary,
                             fontSize: 11.5,
                           ),
                         ),
                       ),
+                      if (ladder != null &&
+                          ladder.readyToAdvance &&
+                          ladder.nextExercise != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final nextEx = ladder.nextExercise!;
+                            setState(() {
+                              _loggedExercises[exIdx] = _DraftExercise(
+                                exercise: nextEx,
+                                sets: [
+                                  _DraftSet(
+                                    reps: 8,
+                                    weightInput: 0.0,
+                                    rpe: 8.0,
+                                  ),
+                                  _DraftSet(
+                                    reps: 8,
+                                    weightInput: 0.0,
+                                    rpe: 8.0,
+                                  ),
+                                ],
+                              );
+                            });
+                          },
+                          icon: const Icon(Icons.trending_up_rounded, size: 16),
+                          label: Text(
+                            'Advance to Tier ${ladder.currentTier + 1}: ${ladder.nextExercise!.name}',
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       ...draft.sets.asMap().entries.map((setEntry) {
                         final sIdx = setEntry.key;
@@ -651,8 +841,200 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
               ),
             );
           }),
+          ],
         ],
       ),
     );
+  }
+
+  List<Widget> _buildCardioSection({
+    required UserProfile profile,
+    required List<CardioSession> cardioSessions,
+    required CardioLedger? cardioLedger,
+  }) {
+    final mins = double.tryParse(_cardioMinutesController.text.trim()) ?? 0.0;
+    final rawDist = double.tryParse(_cardioDistanceController.text.trim());
+    final distKm = (rawDist != null && rawDist > 0)
+        ? UnitConverter.fromInputDistance(rawDist, profile.unitPreference)
+        : null;
+    final estKcal = CardioCalc.estimateCaloriesBurned(
+      type: _cardioType,
+      weightKg: profile.weightKg,
+      durationMinutes: mins,
+    );
+    final spikeCheck = CardioCalc.checkSingleSessionSpike(
+      candidateDurationMinutes: mins,
+      candidateDistanceKm: distKm,
+      history: cardioSessions,
+      asOf: DateTime.now(),
+    );
+    final distUnit = UnitConverter.distanceUnitLabel(profile.unitPreference);
+
+    return [
+      if (cardioLedger != null)
+        FitxCard(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'This Week: ${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions · ${cardioLedger.minutesThisWeek.round()} min',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      cardioLedger.acwr == null
+                          ? 'ACWR: ${cardioLedger.acwrZone.label}'
+                          : 'ACWR: ${cardioLedger.acwr!.toStringAsFixed(2)} (${cardioLedger.acwrZone.label})',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: cardioLedger.isDangerAcwr
+                            ? FitxColors.danger
+                            : FitxColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              MinimalTag(cardioLedger.profile.cardioPriority.label),
+            ],
+          ),
+        ),
+      const SizedBox(height: 16),
+      const SectionLabel('Activity Type (Zero-Equipment METs)'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: CardioActivityType.values.map((t) {
+          final selected = t == _cardioType;
+          return ChoiceChip(
+            label: Text('${t.label} (${t.met} MET)'),
+            selected: selected,
+            selectedColor: FitxColors.primary,
+            backgroundColor: FitxColors.surfaceVariant,
+            labelStyle: TextStyle(
+              fontSize: 12,
+              color:
+                  selected ? FitxColors.textPrimary : FitxColors.textSecondary,
+            ),
+            onSelected: (_) => setState(() {
+              _cardioType = t;
+              _cardioZone = t.defaultZone;
+            }),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 16),
+      const SectionLabel('Intensity Zone (80/20 Polarized Model)'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: CardioIntensityZone.values.map((z) {
+          final selected = z == _cardioZone;
+          return ChoiceChip(
+            label: Text(z.label),
+            selected: selected,
+            selectedColor: FitxColors.primary,
+            backgroundColor: FitxColors.surfaceVariant,
+            labelStyle: TextStyle(
+              fontSize: 12,
+              color:
+                  selected ? FitxColors.textPrimary : FitxColors.textSecondary,
+            ),
+            onSelected: (_) => setState(() => _cardioZone = z),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _cardioMinutesController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Duration (min)',
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: _cardioDistanceController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Distance (opt, $distUnit)',
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      FitxCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Estimated Burn (MET Formula)',
+              style: TextStyle(color: FitxColors.textSecondary, fontSize: 12.5),
+            ),
+            Text(
+              '~${estKcal.round()} kcal',
+              style: const TextStyle(
+                color: FitxColors.secondary,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (spikeCheck.isSpike) ...[
+        const SizedBox(height: 12),
+        FitxCard(
+          borderColor: FitxColors.danger,
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: FitxColors.danger,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  spikeCheck.reason!,
+                  style: const TextStyle(
+                    color: FitxColors.danger,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 18),
+      FilledButton(
+        onPressed: _saving || mins <= 0 ? null : () => _saveCardio(profile),
+        child: Text(
+          _saving ? 'Saving Cardio...' : 'Complete & Save Cardio',
+        ),
+      ),
+    ];
   }
 }

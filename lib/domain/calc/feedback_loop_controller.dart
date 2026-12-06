@@ -1,6 +1,7 @@
 import '../models/entities.dart';
 import '../models/enums.dart';
 import 'calc_constants.dart';
+import 'cardio_calc.dart';
 import 'strength_calc.dart';
 
 class WeeklyFeedbackResult {
@@ -31,6 +32,7 @@ class FeedbackLoopController {
     required double predictedWeeklyWeightChangeKg,
     required List<WeightEntry> weightEntries,
     required Map<String, List<({DateTime date, double e1RmKg})>> liftHistories,
+    List<CardioSession> cardioSessions = const [],
     required Set<String> activeOrDismissedAlertLifts,
     required DateTime checkDate,
   }) {
@@ -246,6 +248,18 @@ class FeedbackLoopController {
           ),
         );
       }
+    }
+
+    // 6. Cardio plateau check (Section 9 Step 6): pace/duration flat or slowing
+    // across 3-4 consecutive sessions of the same cardio activity type.
+    if (cardioSessions.isNotEmpty) {
+      plateauAlerts.addAll(
+        CardioCalc.evaluateCardioPlateaus(
+          sessions: cardioSessions,
+          activeOrDismissedAlertKeys: activeOrDismissedAlertLifts,
+          checkDate: currentDay,
+        ),
+      );
     }
 
     return WeeklyFeedbackResult(

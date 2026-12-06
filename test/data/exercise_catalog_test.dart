@@ -39,14 +39,34 @@ void main() {
           targetMuscles: {group},
           equipmentContext: EquipmentContext.gym,
         ).where((e) => e.primaryMuscle == group);
-        final homeMatches = ExerciseCatalog.filter(
+        final homeNoBarMatches = ExerciseCatalog.filter(
           targetMuscles: {group},
           equipmentContext: EquipmentContext.home,
+          hasPullUpBar: false,
         ).where((e) => e.primaryMuscle == group);
 
         expect(gymMatches, isNotEmpty, reason: '${group.label} missing gym options');
-        expect(homeMatches, isNotEmpty, reason: '${group.label} missing home options');
+        expect(
+          homeNoBarMatches,
+          isNotEmpty,
+          reason: '${group.label} missing home/no-bar options',
+        );
       }
+
+      // Specifically verify Back without pull-up bar excludes bar-only pull-ups
+      final noBarBack = ExerciseCatalog.filter(
+        targetMuscles: {MuscleGroup.back},
+        equipmentContext: EquipmentContext.home,
+        hasPullUpBar: false,
+      );
+      expect(
+        noBarBack.any((e) => e.equipmentNeeded == ExerciseEquipment.bodyweightPlusBar),
+        isFalse,
+      );
+      expect(
+        noBarBack.any((e) => e.name.contains('Inverted')),
+        isTrue,
+      );
     });
   });
 }

@@ -33,7 +33,9 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
   int _trainingDays = 4;
   UnitPreference _unitPreference = UnitPreference.metric;
   EquipmentContext _equipmentContext = EquipmentContext.gym;
+  bool _hasPullUpBar = true;
   bool _initializedFromExisting = false;
+  bool _formBuiltOnce = false;
   bool _saving = false;
 
   @override
@@ -48,22 +50,34 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
   void _loadExistingIfPresent(UserProfile? existing) {
     if (_initializedFromExisting || existing == null) return;
     _initializedFromExisting = true;
-    _nameController.text = existing.name ?? '';
-    _unitPreference = existing.unitPreference;
-    _heightController.text = UnitConverter.toDisplayLength(
-      existing.heightCm,
-      _unitPreference,
-    ).toStringAsFixed(1);
-    _weightController.text = UnitConverter.toDisplayWeight(
-      existing.weightKg,
-      _unitPreference,
-    ).toStringAsFixed(1);
-    _ageController.text = existing.age.toString();
-    _sex = existing.sex;
-    _activityLevel = existing.activityLevel;
-    _experienceLevel = existing.experienceLevel;
-    _trainingDays = existing.trainingDaysPerWeek;
-    _equipmentContext = existing.equipmentContext;
+    void applyState() {
+      _nameController.text = existing.name ?? '';
+      _unitPreference = existing.unitPreference;
+      _heightController.text = UnitConverter.toDisplayLength(
+        existing.heightCm,
+        _unitPreference,
+      ).toStringAsFixed(1);
+      _weightController.text = UnitConverter.toDisplayWeight(
+        existing.weightKg,
+        _unitPreference,
+      ).toStringAsFixed(1);
+      _ageController.text = existing.age.toString();
+      _sex = existing.sex;
+      _activityLevel = existing.activityLevel;
+      _experienceLevel = existing.experienceLevel;
+      _trainingDays = existing.trainingDaysPerWeek;
+      _equipmentContext = existing.equipmentContext;
+      _hasPullUpBar = existing.hasPullUpBar;
+    }
+
+    if (!_formBuiltOnce) {
+      applyState();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(applyState);
+      });
+    }
   }
 
   void _toggleUnits(UnitPreference nextUnit) {
@@ -113,6 +127,7 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
         equipmentContext: _equipmentContext,
         unitPreference: _unitPreference,
         startDate: existing?.startDate ?? DateTime.now(),
+        hasPullUpBar: _hasPullUpBar,
         notificationsEnabled: existing?.notificationsEnabled ?? true,
         navStyle: existing?.navStyle ?? NavStyle.standard,
         radialHapticsEnabled: existing?.radialHapticsEnabled ?? true,
@@ -133,8 +148,14 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final existing = ref.watch(profileStreamProvider).valueOrNull;
-    _loadExistingIfPresent(existing);
+    final profileAsync = ref.watch(profileStreamProvider);
+    if (profileAsync.isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    _loadExistingIfPresent(profileAsync.valueOrNull);
+    _formBuiltOnce = true;
 
     return Scaffold(
       appBar: AppBar(
@@ -434,6 +455,36 @@ class _OnboardingBodyScreenState extends ConsumerState<OnboardingBodyScreen> {
                   );
                 }).toList(),
               ),
+              if (_equipmentContext == EquipmentContext.home) ...[
+                const SizedBox(height: 12),
+                FitxCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Do you have access to a pull-up bar?',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _hasPullUpBar
+                          ? 'Includes pull-ups, chin-ups & hanging bar progressions'
+                          : 'Uses inverted table rows, band rows & superman/floor options for Back',
+                      style: const TextStyle(
+                        color: FitxColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    value: _hasPullUpBar,
+                    onChanged: (v) => setState(() => _hasPullUpBar = v),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
 
               FilledButton(

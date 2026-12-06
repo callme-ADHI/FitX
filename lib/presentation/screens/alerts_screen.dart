@@ -24,14 +24,19 @@ class AlertsScreen extends ConsumerWidget {
         .where((a) => a.status != PlateauAlertStatus.pendingConfirmation)
         .toList();
     final nextSession = ref.watch(nextSessionRecommendationProvider);
+    final cardioLedger = ref.watch(cardioLedgerProvider);
     final behindMuscles = nextSession?.volumeBehindMuscles ?? const [];
+
+    final hasAnyAlert = pendingPlateaus.isNotEmpty ||
+        skipAlerts.isNotEmpty ||
+        (cardioLedger?.isDangerAcwr ?? false);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Alerts')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          if (pendingPlateaus.isEmpty && skipAlerts.isEmpty)
+          if (!hasAnyAlert)
             const FitxCard(
               child: Row(
                 children: [
@@ -53,6 +58,48 @@ class AlertsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+
+          if (cardioLedger != null && cardioLedger.isDangerAcwr) ...[
+            const SectionLabel('Conditioning Overload (ACWR > 1.50)'),
+            const SizedBox(height: 8),
+            FitxCard(
+              borderColor: FitxColors.danger,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Cardio ACWR Danger Zone',
+                          style: TextStyle(
+                            color: FitxColors.danger,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      MinimalTag(
+                        'ACWR ${cardioLedger.acwr!.toStringAsFixed(2)}',
+                        color: FitxColors.danger,
+                        borderColor: FitxColors.danger,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Acute 7-day conditioning load exceeds 1.50× your 28-day rolling weekly average (sweet spot: 0.80–1.30). Switch to low Zone 2 walks until load normalizes.',
+                    style: TextStyle(
+                      color: FitxColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (pendingPlateaus.isNotEmpty) ...[
             const SectionLabel('Plateau & Overtraining Flags'),
@@ -130,7 +177,12 @@ class AlertsScreen extends ConsumerWidget {
                                     alert: alert,
                                     confirmDeload: true,
                                   ),
-                              child: const Text('Apply Active Deload'),
+                              child: Text(
+                                alert.muscleGroupOrLift
+                                        .startsWith('Cardio · ')
+                                    ? 'Confirm Zone 2 Recovery'
+                                    : 'Apply Active Deload',
+                              ),
                             ),
                           ),
                         ],

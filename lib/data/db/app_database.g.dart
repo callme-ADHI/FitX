@@ -115,6 +115,16 @@ class $UserProfileRowsTable extends UserProfileRows
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("radial_sound_enabled" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _hasPullUpBarMeta =
+      const VerificationMeta('hasPullUpBar');
+  @override
+  late final GeneratedColumn<bool> hasPullUpBar = GeneratedColumn<bool>(
+      'has_pull_up_bar', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("has_pull_up_bar" IN (0, 1))'),
+      defaultValue: const Constant(true));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -132,7 +142,8 @@ class $UserProfileRowsTable extends UserProfileRows
         notificationsEnabled,
         navStyle,
         radialHapticsEnabled,
-        radialSoundEnabled
+        radialSoundEnabled,
+        hasPullUpBar
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -245,6 +256,12 @@ class $UserProfileRowsTable extends UserProfileRows
           radialSoundEnabled.isAcceptableOrUnknown(
               data['radial_sound_enabled']!, _radialSoundEnabledMeta));
     }
+    if (data.containsKey('has_pull_up_bar')) {
+      context.handle(
+          _hasPullUpBarMeta,
+          hasPullUpBar.isAcceptableOrUnknown(
+              data['has_pull_up_bar']!, _hasPullUpBarMeta));
+    }
     return context;
   }
 
@@ -286,6 +303,8 @@ class $UserProfileRowsTable extends UserProfileRows
           DriftSqlType.bool, data['${effectivePrefix}radial_haptics_enabled'])!,
       radialSoundEnabled: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}radial_sound_enabled'])!,
+      hasPullUpBar: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}has_pull_up_bar'])!,
     );
   }
 
@@ -312,6 +331,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
   final String navStyle;
   final bool radialHapticsEnabled;
   final bool radialSoundEnabled;
+  final bool hasPullUpBar;
   const UserProfileRow(
       {required this.id,
       this.name,
@@ -328,7 +348,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       required this.notificationsEnabled,
       required this.navStyle,
       required this.radialHapticsEnabled,
-      required this.radialSoundEnabled});
+      required this.radialSoundEnabled,
+      required this.hasPullUpBar});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -350,6 +371,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
     map['nav_style'] = Variable<String>(navStyle);
     map['radial_haptics_enabled'] = Variable<bool>(radialHapticsEnabled);
     map['radial_sound_enabled'] = Variable<bool>(radialSoundEnabled);
+    map['has_pull_up_bar'] = Variable<bool>(hasPullUpBar);
     return map;
   }
 
@@ -371,6 +393,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       navStyle: Value(navStyle),
       radialHapticsEnabled: Value(radialHapticsEnabled),
       radialSoundEnabled: Value(radialSoundEnabled),
+      hasPullUpBar: Value(hasPullUpBar),
     );
   }
 
@@ -397,6 +420,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       radialHapticsEnabled:
           serializer.fromJson<bool>(json['radialHapticsEnabled']),
       radialSoundEnabled: serializer.fromJson<bool>(json['radialSoundEnabled']),
+      hasPullUpBar: serializer.fromJson<bool>(json['hasPullUpBar']),
     );
   }
   @override
@@ -419,6 +443,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       'navStyle': serializer.toJson<String>(navStyle),
       'radialHapticsEnabled': serializer.toJson<bool>(radialHapticsEnabled),
       'radialSoundEnabled': serializer.toJson<bool>(radialSoundEnabled),
+      'hasPullUpBar': serializer.toJson<bool>(hasPullUpBar),
     };
   }
 
@@ -438,7 +463,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           bool? notificationsEnabled,
           String? navStyle,
           bool? radialHapticsEnabled,
-          bool? radialSoundEnabled}) =>
+          bool? radialSoundEnabled,
+          bool? hasPullUpBar}) =>
       UserProfileRow(
         id: id ?? this.id,
         name: name.present ? name.value : this.name,
@@ -456,6 +482,7 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
         navStyle: navStyle ?? this.navStyle,
         radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
         radialSoundEnabled: radialSoundEnabled ?? this.radialSoundEnabled,
+        hasPullUpBar: hasPullUpBar ?? this.hasPullUpBar,
       );
   UserProfileRow copyWithCompanion(UserProfileRowsCompanion data) {
     return UserProfileRow(
@@ -491,6 +518,9 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       radialSoundEnabled: data.radialSoundEnabled.present
           ? data.radialSoundEnabled.value
           : this.radialSoundEnabled,
+      hasPullUpBar: data.hasPullUpBar.present
+          ? data.hasPullUpBar.value
+          : this.hasPullUpBar,
     );
   }
 
@@ -512,7 +542,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('navStyle: $navStyle, ')
           ..write('radialHapticsEnabled: $radialHapticsEnabled, ')
-          ..write('radialSoundEnabled: $radialSoundEnabled')
+          ..write('radialSoundEnabled: $radialSoundEnabled, ')
+          ..write('hasPullUpBar: $hasPullUpBar')
           ..write(')'))
         .toString();
   }
@@ -534,7 +565,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
       notificationsEnabled,
       navStyle,
       radialHapticsEnabled,
-      radialSoundEnabled);
+      radialSoundEnabled,
+      hasPullUpBar);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -554,7 +586,8 @@ class UserProfileRow extends DataClass implements Insertable<UserProfileRow> {
           other.notificationsEnabled == this.notificationsEnabled &&
           other.navStyle == this.navStyle &&
           other.radialHapticsEnabled == this.radialHapticsEnabled &&
-          other.radialSoundEnabled == this.radialSoundEnabled);
+          other.radialSoundEnabled == this.radialSoundEnabled &&
+          other.hasPullUpBar == this.hasPullUpBar);
 }
 
 class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
@@ -574,6 +607,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
   final Value<String> navStyle;
   final Value<bool> radialHapticsEnabled;
   final Value<bool> radialSoundEnabled;
+  final Value<bool> hasPullUpBar;
   final Value<int> rowid;
   const UserProfileRowsCompanion({
     this.id = const Value.absent(),
@@ -592,6 +626,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     this.navStyle = const Value.absent(),
     this.radialHapticsEnabled = const Value.absent(),
     this.radialSoundEnabled = const Value.absent(),
+    this.hasPullUpBar = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   UserProfileRowsCompanion.insert({
@@ -611,6 +646,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     this.navStyle = const Value.absent(),
     this.radialHapticsEnabled = const Value.absent(),
     this.radialSoundEnabled = const Value.absent(),
+    this.hasPullUpBar = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         heightCm = Value(heightCm),
@@ -640,6 +676,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     Expression<String>? navStyle,
     Expression<bool>? radialHapticsEnabled,
     Expression<bool>? radialSoundEnabled,
+    Expression<bool>? hasPullUpBar,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -663,6 +700,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
         'radial_haptics_enabled': radialHapticsEnabled,
       if (radialSoundEnabled != null)
         'radial_sound_enabled': radialSoundEnabled,
+      if (hasPullUpBar != null) 'has_pull_up_bar': hasPullUpBar,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -684,6 +722,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
       Value<String>? navStyle,
       Value<bool>? radialHapticsEnabled,
       Value<bool>? radialSoundEnabled,
+      Value<bool>? hasPullUpBar,
       Value<int>? rowid}) {
     return UserProfileRowsCompanion(
       id: id ?? this.id,
@@ -702,6 +741,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
       navStyle: navStyle ?? this.navStyle,
       radialHapticsEnabled: radialHapticsEnabled ?? this.radialHapticsEnabled,
       radialSoundEnabled: radialSoundEnabled ?? this.radialSoundEnabled,
+      hasPullUpBar: hasPullUpBar ?? this.hasPullUpBar,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -758,6 +798,9 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
     if (radialSoundEnabled.present) {
       map['radial_sound_enabled'] = Variable<bool>(radialSoundEnabled.value);
     }
+    if (hasPullUpBar.present) {
+      map['has_pull_up_bar'] = Variable<bool>(hasPullUpBar.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -783,6 +826,7 @@ class UserProfileRowsCompanion extends UpdateCompanion<UserProfileRow> {
           ..write('navStyle: $navStyle, ')
           ..write('radialHapticsEnabled: $radialHapticsEnabled, ')
           ..write('radialSoundEnabled: $radialSoundEnabled, ')
+          ..write('hasPullUpBar: $hasPullUpBar, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1426,6 +1470,12 @@ class $ExerciseRowsTable extends ExerciseRows
   late final GeneratedColumn<String> difficulty = GeneratedColumn<String>(
       'difficulty', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bodyweightProgressionTierMeta =
+      const VerificationMeta('bodyweightProgressionTier');
+  @override
+  late final GeneratedColumn<int> bodyweightProgressionTier =
+      GeneratedColumn<int>('bodyweight_progression_tier', aliasedName, true,
+          type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _isDeadliftMeta =
       const VerificationMeta('isDeadlift');
   @override
@@ -1454,6 +1504,7 @@ class $ExerciseRowsTable extends ExerciseRows
         secondaryMusclesCsv,
         equipmentNeeded,
         difficulty,
+        bodyweightProgressionTier,
         isDeadlift,
         isCompound
       ];
@@ -1510,6 +1561,13 @@ class $ExerciseRowsTable extends ExerciseRows
     } else if (isInserting) {
       context.missing(_difficultyMeta);
     }
+    if (data.containsKey('bodyweight_progression_tier')) {
+      context.handle(
+          _bodyweightProgressionTierMeta,
+          bodyweightProgressionTier.isAcceptableOrUnknown(
+              data['bodyweight_progression_tier']!,
+              _bodyweightProgressionTierMeta));
+    }
     if (data.containsKey('is_deadlift')) {
       context.handle(
           _isDeadliftMeta,
@@ -1544,6 +1602,9 @@ class $ExerciseRowsTable extends ExerciseRows
           DriftSqlType.string, data['${effectivePrefix}equipment_needed'])!,
       difficulty: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}difficulty'])!,
+      bodyweightProgressionTier: attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}bodyweight_progression_tier']),
       isDeadlift: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_deadlift'])!,
       isCompound: attachedDatabase.typeMapping
@@ -1564,6 +1625,7 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
   final String secondaryMusclesCsv;
   final String equipmentNeeded;
   final String difficulty;
+  final int? bodyweightProgressionTier;
   final bool isDeadlift;
   final bool isCompound;
   const ExerciseRow(
@@ -1573,6 +1635,7 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       required this.secondaryMusclesCsv,
       required this.equipmentNeeded,
       required this.difficulty,
+      this.bodyweightProgressionTier,
       required this.isDeadlift,
       required this.isCompound});
   @override
@@ -1584,6 +1647,10 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     map['secondary_muscles_csv'] = Variable<String>(secondaryMusclesCsv);
     map['equipment_needed'] = Variable<String>(equipmentNeeded);
     map['difficulty'] = Variable<String>(difficulty);
+    if (!nullToAbsent || bodyweightProgressionTier != null) {
+      map['bodyweight_progression_tier'] =
+          Variable<int>(bodyweightProgressionTier);
+    }
     map['is_deadlift'] = Variable<bool>(isDeadlift);
     map['is_compound'] = Variable<bool>(isCompound);
     return map;
@@ -1597,6 +1664,10 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       secondaryMusclesCsv: Value(secondaryMusclesCsv),
       equipmentNeeded: Value(equipmentNeeded),
       difficulty: Value(difficulty),
+      bodyweightProgressionTier:
+          bodyweightProgressionTier == null && nullToAbsent
+              ? const Value.absent()
+              : Value(bodyweightProgressionTier),
       isDeadlift: Value(isDeadlift),
       isCompound: Value(isCompound),
     );
@@ -1613,6 +1684,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           serializer.fromJson<String>(json['secondaryMusclesCsv']),
       equipmentNeeded: serializer.fromJson<String>(json['equipmentNeeded']),
       difficulty: serializer.fromJson<String>(json['difficulty']),
+      bodyweightProgressionTier:
+          serializer.fromJson<int?>(json['bodyweightProgressionTier']),
       isDeadlift: serializer.fromJson<bool>(json['isDeadlift']),
       isCompound: serializer.fromJson<bool>(json['isCompound']),
     );
@@ -1627,6 +1700,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       'secondaryMusclesCsv': serializer.toJson<String>(secondaryMusclesCsv),
       'equipmentNeeded': serializer.toJson<String>(equipmentNeeded),
       'difficulty': serializer.toJson<String>(difficulty),
+      'bodyweightProgressionTier':
+          serializer.toJson<int?>(bodyweightProgressionTier),
       'isDeadlift': serializer.toJson<bool>(isDeadlift),
       'isCompound': serializer.toJson<bool>(isCompound),
     };
@@ -1639,6 +1714,7 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           String? secondaryMusclesCsv,
           String? equipmentNeeded,
           String? difficulty,
+          Value<int?> bodyweightProgressionTier = const Value.absent(),
           bool? isDeadlift,
           bool? isCompound}) =>
       ExerciseRow(
@@ -1648,6 +1724,9 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
         secondaryMusclesCsv: secondaryMusclesCsv ?? this.secondaryMusclesCsv,
         equipmentNeeded: equipmentNeeded ?? this.equipmentNeeded,
         difficulty: difficulty ?? this.difficulty,
+        bodyweightProgressionTier: bodyweightProgressionTier.present
+            ? bodyweightProgressionTier.value
+            : this.bodyweightProgressionTier,
         isDeadlift: isDeadlift ?? this.isDeadlift,
         isCompound: isCompound ?? this.isCompound,
       );
@@ -1666,6 +1745,9 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           : this.equipmentNeeded,
       difficulty:
           data.difficulty.present ? data.difficulty.value : this.difficulty,
+      bodyweightProgressionTier: data.bodyweightProgressionTier.present
+          ? data.bodyweightProgressionTier.value
+          : this.bodyweightProgressionTier,
       isDeadlift:
           data.isDeadlift.present ? data.isDeadlift.value : this.isDeadlift,
       isCompound:
@@ -1682,6 +1764,7 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           ..write('secondaryMusclesCsv: $secondaryMusclesCsv, ')
           ..write('equipmentNeeded: $equipmentNeeded, ')
           ..write('difficulty: $difficulty, ')
+          ..write('bodyweightProgressionTier: $bodyweightProgressionTier, ')
           ..write('isDeadlift: $isDeadlift, ')
           ..write('isCompound: $isCompound')
           ..write(')'))
@@ -1689,8 +1772,16 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, primaryMuscle, secondaryMusclesCsv,
-      equipmentNeeded, difficulty, isDeadlift, isCompound);
+  int get hashCode => Object.hash(
+      id,
+      name,
+      primaryMuscle,
+      secondaryMusclesCsv,
+      equipmentNeeded,
+      difficulty,
+      bodyweightProgressionTier,
+      isDeadlift,
+      isCompound);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1701,6 +1792,7 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           other.secondaryMusclesCsv == this.secondaryMusclesCsv &&
           other.equipmentNeeded == this.equipmentNeeded &&
           other.difficulty == this.difficulty &&
+          other.bodyweightProgressionTier == this.bodyweightProgressionTier &&
           other.isDeadlift == this.isDeadlift &&
           other.isCompound == this.isCompound);
 }
@@ -1712,6 +1804,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
   final Value<String> secondaryMusclesCsv;
   final Value<String> equipmentNeeded;
   final Value<String> difficulty;
+  final Value<int?> bodyweightProgressionTier;
   final Value<bool> isDeadlift;
   final Value<bool> isCompound;
   final Value<int> rowid;
@@ -1722,6 +1815,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
     this.secondaryMusclesCsv = const Value.absent(),
     this.equipmentNeeded = const Value.absent(),
     this.difficulty = const Value.absent(),
+    this.bodyweightProgressionTier = const Value.absent(),
     this.isDeadlift = const Value.absent(),
     this.isCompound = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1733,6 +1827,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
     required String secondaryMusclesCsv,
     required String equipmentNeeded,
     required String difficulty,
+    this.bodyweightProgressionTier = const Value.absent(),
     this.isDeadlift = const Value.absent(),
     this.isCompound = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1749,6 +1844,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
     Expression<String>? secondaryMusclesCsv,
     Expression<String>? equipmentNeeded,
     Expression<String>? difficulty,
+    Expression<int>? bodyweightProgressionTier,
     Expression<bool>? isDeadlift,
     Expression<bool>? isCompound,
     Expression<int>? rowid,
@@ -1761,6 +1857,8 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
         'secondary_muscles_csv': secondaryMusclesCsv,
       if (equipmentNeeded != null) 'equipment_needed': equipmentNeeded,
       if (difficulty != null) 'difficulty': difficulty,
+      if (bodyweightProgressionTier != null)
+        'bodyweight_progression_tier': bodyweightProgressionTier,
       if (isDeadlift != null) 'is_deadlift': isDeadlift,
       if (isCompound != null) 'is_compound': isCompound,
       if (rowid != null) 'rowid': rowid,
@@ -1774,6 +1872,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
       Value<String>? secondaryMusclesCsv,
       Value<String>? equipmentNeeded,
       Value<String>? difficulty,
+      Value<int?>? bodyweightProgressionTier,
       Value<bool>? isDeadlift,
       Value<bool>? isCompound,
       Value<int>? rowid}) {
@@ -1784,6 +1883,8 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
       secondaryMusclesCsv: secondaryMusclesCsv ?? this.secondaryMusclesCsv,
       equipmentNeeded: equipmentNeeded ?? this.equipmentNeeded,
       difficulty: difficulty ?? this.difficulty,
+      bodyweightProgressionTier:
+          bodyweightProgressionTier ?? this.bodyweightProgressionTier,
       isDeadlift: isDeadlift ?? this.isDeadlift,
       isCompound: isCompound ?? this.isCompound,
       rowid: rowid ?? this.rowid,
@@ -1812,6 +1913,10 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
     if (difficulty.present) {
       map['difficulty'] = Variable<String>(difficulty.value);
     }
+    if (bodyweightProgressionTier.present) {
+      map['bodyweight_progression_tier'] =
+          Variable<int>(bodyweightProgressionTier.value);
+    }
     if (isDeadlift.present) {
       map['is_deadlift'] = Variable<bool>(isDeadlift.value);
     }
@@ -1833,6 +1938,7 @@ class ExerciseRowsCompanion extends UpdateCompanion<ExerciseRow> {
           ..write('secondaryMusclesCsv: $secondaryMusclesCsv, ')
           ..write('equipmentNeeded: $equipmentNeeded, ')
           ..write('difficulty: $difficulty, ')
+          ..write('bodyweightProgressionTier: $bodyweightProgressionTier, ')
           ..write('isDeadlift: $isDeadlift, ')
           ..write('isCompound: $isCompound, ')
           ..write('rowid: $rowid')
@@ -3892,6 +3998,458 @@ class ExtraActivityLogRowsCompanion
           ..write('muscleGroupTag: $muscleGroupTag, ')
           ..write('quantity: $quantity, ')
           ..write('bonusSetCredit: $bonusSetCredit, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CardioSessionRowsTable extends CardioSessionRows
+    with TableInfo<$CardioSessionRowsTable, CardioSessionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CardioSessionRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+      'date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _durationMinutesMeta =
+      const VerificationMeta('durationMinutes');
+  @override
+  late final GeneratedColumn<double> durationMinutes = GeneratedColumn<double>(
+      'duration_minutes', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _distanceKmMeta =
+      const VerificationMeta('distanceKm');
+  @override
+  late final GeneratedColumn<double> distanceKm = GeneratedColumn<double>(
+      'distance_km', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _intensityZoneMeta =
+      const VerificationMeta('intensityZone');
+  @override
+  late final GeneratedColumn<String> intensityZone = GeneratedColumn<String>(
+      'intensity_zone', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _estimatedCaloriesBurnedMeta =
+      const VerificationMeta('estimatedCaloriesBurned');
+  @override
+  late final GeneratedColumn<double> estimatedCaloriesBurned =
+      GeneratedColumn<double>('estimated_calories_burned', aliasedName, false,
+          type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        date,
+        type,
+        durationMinutes,
+        distanceKm,
+        intensityZone,
+        estimatedCaloriesBurned,
+        notes
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cardio_session_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<CardioSessionRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('duration_minutes')) {
+      context.handle(
+          _durationMinutesMeta,
+          durationMinutes.isAcceptableOrUnknown(
+              data['duration_minutes']!, _durationMinutesMeta));
+    } else if (isInserting) {
+      context.missing(_durationMinutesMeta);
+    }
+    if (data.containsKey('distance_km')) {
+      context.handle(
+          _distanceKmMeta,
+          distanceKm.isAcceptableOrUnknown(
+              data['distance_km']!, _distanceKmMeta));
+    }
+    if (data.containsKey('intensity_zone')) {
+      context.handle(
+          _intensityZoneMeta,
+          intensityZone.isAcceptableOrUnknown(
+              data['intensity_zone']!, _intensityZoneMeta));
+    } else if (isInserting) {
+      context.missing(_intensityZoneMeta);
+    }
+    if (data.containsKey('estimated_calories_burned')) {
+      context.handle(
+          _estimatedCaloriesBurnedMeta,
+          estimatedCaloriesBurned.isAcceptableOrUnknown(
+              data['estimated_calories_burned']!,
+              _estimatedCaloriesBurnedMeta));
+    } else if (isInserting) {
+      context.missing(_estimatedCaloriesBurnedMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CardioSessionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CardioSessionRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      durationMinutes: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}duration_minutes'])!,
+      distanceKm: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}distance_km']),
+      intensityZone: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}intensity_zone'])!,
+      estimatedCaloriesBurned: attachedDatabase.typeMapping.read(
+          DriftSqlType.double,
+          data['${effectivePrefix}estimated_calories_burned'])!,
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes']),
+    );
+  }
+
+  @override
+  $CardioSessionRowsTable createAlias(String alias) {
+    return $CardioSessionRowsTable(attachedDatabase, alias);
+  }
+}
+
+class CardioSessionRow extends DataClass
+    implements Insertable<CardioSessionRow> {
+  final String id;
+  final DateTime date;
+  final String type;
+  final double durationMinutes;
+  final double? distanceKm;
+  final String intensityZone;
+  final double estimatedCaloriesBurned;
+  final String? notes;
+  const CardioSessionRow(
+      {required this.id,
+      required this.date,
+      required this.type,
+      required this.durationMinutes,
+      this.distanceKm,
+      required this.intensityZone,
+      required this.estimatedCaloriesBurned,
+      this.notes});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['date'] = Variable<DateTime>(date);
+    map['type'] = Variable<String>(type);
+    map['duration_minutes'] = Variable<double>(durationMinutes);
+    if (!nullToAbsent || distanceKm != null) {
+      map['distance_km'] = Variable<double>(distanceKm);
+    }
+    map['intensity_zone'] = Variable<String>(intensityZone);
+    map['estimated_calories_burned'] =
+        Variable<double>(estimatedCaloriesBurned);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    return map;
+  }
+
+  CardioSessionRowsCompanion toCompanion(bool nullToAbsent) {
+    return CardioSessionRowsCompanion(
+      id: Value(id),
+      date: Value(date),
+      type: Value(type),
+      durationMinutes: Value(durationMinutes),
+      distanceKm: distanceKm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(distanceKm),
+      intensityZone: Value(intensityZone),
+      estimatedCaloriesBurned: Value(estimatedCaloriesBurned),
+      notes:
+          notes == null && nullToAbsent ? const Value.absent() : Value(notes),
+    );
+  }
+
+  factory CardioSessionRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CardioSessionRow(
+      id: serializer.fromJson<String>(json['id']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      type: serializer.fromJson<String>(json['type']),
+      durationMinutes: serializer.fromJson<double>(json['durationMinutes']),
+      distanceKm: serializer.fromJson<double?>(json['distanceKm']),
+      intensityZone: serializer.fromJson<String>(json['intensityZone']),
+      estimatedCaloriesBurned:
+          serializer.fromJson<double>(json['estimatedCaloriesBurned']),
+      notes: serializer.fromJson<String?>(json['notes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'date': serializer.toJson<DateTime>(date),
+      'type': serializer.toJson<String>(type),
+      'durationMinutes': serializer.toJson<double>(durationMinutes),
+      'distanceKm': serializer.toJson<double?>(distanceKm),
+      'intensityZone': serializer.toJson<String>(intensityZone),
+      'estimatedCaloriesBurned':
+          serializer.toJson<double>(estimatedCaloriesBurned),
+      'notes': serializer.toJson<String?>(notes),
+    };
+  }
+
+  CardioSessionRow copyWith(
+          {String? id,
+          DateTime? date,
+          String? type,
+          double? durationMinutes,
+          Value<double?> distanceKm = const Value.absent(),
+          String? intensityZone,
+          double? estimatedCaloriesBurned,
+          Value<String?> notes = const Value.absent()}) =>
+      CardioSessionRow(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        type: type ?? this.type,
+        durationMinutes: durationMinutes ?? this.durationMinutes,
+        distanceKm: distanceKm.present ? distanceKm.value : this.distanceKm,
+        intensityZone: intensityZone ?? this.intensityZone,
+        estimatedCaloriesBurned:
+            estimatedCaloriesBurned ?? this.estimatedCaloriesBurned,
+        notes: notes.present ? notes.value : this.notes,
+      );
+  CardioSessionRow copyWithCompanion(CardioSessionRowsCompanion data) {
+    return CardioSessionRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      type: data.type.present ? data.type.value : this.type,
+      durationMinutes: data.durationMinutes.present
+          ? data.durationMinutes.value
+          : this.durationMinutes,
+      distanceKm:
+          data.distanceKm.present ? data.distanceKm.value : this.distanceKm,
+      intensityZone: data.intensityZone.present
+          ? data.intensityZone.value
+          : this.intensityZone,
+      estimatedCaloriesBurned: data.estimatedCaloriesBurned.present
+          ? data.estimatedCaloriesBurned.value
+          : this.estimatedCaloriesBurned,
+      notes: data.notes.present ? data.notes.value : this.notes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CardioSessionRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('type: $type, ')
+          ..write('durationMinutes: $durationMinutes, ')
+          ..write('distanceKm: $distanceKm, ')
+          ..write('intensityZone: $intensityZone, ')
+          ..write('estimatedCaloriesBurned: $estimatedCaloriesBurned, ')
+          ..write('notes: $notes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, type, durationMinutes, distanceKm,
+      intensityZone, estimatedCaloriesBurned, notes);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CardioSessionRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.type == this.type &&
+          other.durationMinutes == this.durationMinutes &&
+          other.distanceKm == this.distanceKm &&
+          other.intensityZone == this.intensityZone &&
+          other.estimatedCaloriesBurned == this.estimatedCaloriesBurned &&
+          other.notes == this.notes);
+}
+
+class CardioSessionRowsCompanion extends UpdateCompanion<CardioSessionRow> {
+  final Value<String> id;
+  final Value<DateTime> date;
+  final Value<String> type;
+  final Value<double> durationMinutes;
+  final Value<double?> distanceKm;
+  final Value<String> intensityZone;
+  final Value<double> estimatedCaloriesBurned;
+  final Value<String?> notes;
+  final Value<int> rowid;
+  const CardioSessionRowsCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.type = const Value.absent(),
+    this.durationMinutes = const Value.absent(),
+    this.distanceKm = const Value.absent(),
+    this.intensityZone = const Value.absent(),
+    this.estimatedCaloriesBurned = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CardioSessionRowsCompanion.insert({
+    required String id,
+    required DateTime date,
+    required String type,
+    required double durationMinutes,
+    this.distanceKm = const Value.absent(),
+    required String intensityZone,
+    required double estimatedCaloriesBurned,
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        date = Value(date),
+        type = Value(type),
+        durationMinutes = Value(durationMinutes),
+        intensityZone = Value(intensityZone),
+        estimatedCaloriesBurned = Value(estimatedCaloriesBurned);
+  static Insertable<CardioSessionRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? date,
+    Expression<String>? type,
+    Expression<double>? durationMinutes,
+    Expression<double>? distanceKm,
+    Expression<String>? intensityZone,
+    Expression<double>? estimatedCaloriesBurned,
+    Expression<String>? notes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (type != null) 'type': type,
+      if (durationMinutes != null) 'duration_minutes': durationMinutes,
+      if (distanceKm != null) 'distance_km': distanceKm,
+      if (intensityZone != null) 'intensity_zone': intensityZone,
+      if (estimatedCaloriesBurned != null)
+        'estimated_calories_burned': estimatedCaloriesBurned,
+      if (notes != null) 'notes': notes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CardioSessionRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<DateTime>? date,
+      Value<String>? type,
+      Value<double>? durationMinutes,
+      Value<double?>? distanceKm,
+      Value<String>? intensityZone,
+      Value<double>? estimatedCaloriesBurned,
+      Value<String?>? notes,
+      Value<int>? rowid}) {
+    return CardioSessionRowsCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      type: type ?? this.type,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      distanceKm: distanceKm ?? this.distanceKm,
+      intensityZone: intensityZone ?? this.intensityZone,
+      estimatedCaloriesBurned:
+          estimatedCaloriesBurned ?? this.estimatedCaloriesBurned,
+      notes: notes ?? this.notes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (durationMinutes.present) {
+      map['duration_minutes'] = Variable<double>(durationMinutes.value);
+    }
+    if (distanceKm.present) {
+      map['distance_km'] = Variable<double>(distanceKm.value);
+    }
+    if (intensityZone.present) {
+      map['intensity_zone'] = Variable<String>(intensityZone.value);
+    }
+    if (estimatedCaloriesBurned.present) {
+      map['estimated_calories_burned'] =
+          Variable<double>(estimatedCaloriesBurned.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CardioSessionRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('type: $type, ')
+          ..write('durationMinutes: $durationMinutes, ')
+          ..write('distanceKm: $distanceKm, ')
+          ..write('intensityZone: $intensityZone, ')
+          ..write('estimatedCaloriesBurned: $estimatedCaloriesBurned, ')
+          ..write('notes: $notes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6562,6 +7120,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LoggedSetRowsTable loggedSetRows = $LoggedSetRowsTable(this);
   late final $ExtraActivityLogRowsTable extraActivityLogRows =
       $ExtraActivityLogRowsTable(this);
+  late final $CardioSessionRowsTable cardioSessionRows =
+      $CardioSessionRowsTable(this);
   late final $AdjustmentLogRowsTable adjustmentLogRows =
       $AdjustmentLogRowsTable(this);
   late final $PlanCheckpointRowsTable planCheckpointRows =
@@ -6591,6 +7151,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         sessionExerciseRows,
         loggedSetRows,
         extraActivityLogRows,
+        cardioSessionRows,
         adjustmentLogRows,
         planCheckpointRows,
         weightEntryRows,
@@ -6620,6 +7181,7 @@ typedef $$UserProfileRowsTableCreateCompanionBuilder = UserProfileRowsCompanion
   Value<String> navStyle,
   Value<bool> radialHapticsEnabled,
   Value<bool> radialSoundEnabled,
+  Value<bool> hasPullUpBar,
   Value<int> rowid,
 });
 typedef $$UserProfileRowsTableUpdateCompanionBuilder = UserProfileRowsCompanion
@@ -6640,6 +7202,7 @@ typedef $$UserProfileRowsTableUpdateCompanionBuilder = UserProfileRowsCompanion
   Value<String> navStyle,
   Value<bool> radialHapticsEnabled,
   Value<bool> radialSoundEnabled,
+  Value<bool> hasPullUpBar,
   Value<int> rowid,
 });
 
@@ -6706,6 +7269,9 @@ class $$UserProfileRowsTableFilterComposer
   ColumnFilters<bool> get radialSoundEnabled => $composableBuilder(
       column: $table.radialSoundEnabled,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get hasPullUpBar => $composableBuilder(
+      column: $table.hasPullUpBar, builder: (column) => ColumnFilters(column));
 }
 
 class $$UserProfileRowsTableOrderingComposer
@@ -6772,6 +7338,10 @@ class $$UserProfileRowsTableOrderingComposer
   ColumnOrderings<bool> get radialSoundEnabled => $composableBuilder(
       column: $table.radialSoundEnabled,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get hasPullUpBar => $composableBuilder(
+      column: $table.hasPullUpBar,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$UserProfileRowsTableAnnotationComposer
@@ -6830,6 +7400,9 @@ class $$UserProfileRowsTableAnnotationComposer
 
   GeneratedColumn<bool> get radialSoundEnabled => $composableBuilder(
       column: $table.radialSoundEnabled, builder: (column) => column);
+
+  GeneratedColumn<bool> get hasPullUpBar => $composableBuilder(
+      column: $table.hasPullUpBar, builder: (column) => column);
 }
 
 class $$UserProfileRowsTableTableManager extends RootTableManager<
@@ -6875,6 +7448,7 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             Value<String> navStyle = const Value.absent(),
             Value<bool> radialHapticsEnabled = const Value.absent(),
             Value<bool> radialSoundEnabled = const Value.absent(),
+            Value<bool> hasPullUpBar = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               UserProfileRowsCompanion(
@@ -6894,6 +7468,7 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             navStyle: navStyle,
             radialHapticsEnabled: radialHapticsEnabled,
             radialSoundEnabled: radialSoundEnabled,
+            hasPullUpBar: hasPullUpBar,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -6913,6 +7488,7 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             Value<String> navStyle = const Value.absent(),
             Value<bool> radialHapticsEnabled = const Value.absent(),
             Value<bool> radialSoundEnabled = const Value.absent(),
+            Value<bool> hasPullUpBar = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               UserProfileRowsCompanion.insert(
@@ -6932,6 +7508,7 @@ class $$UserProfileRowsTableTableManager extends RootTableManager<
             navStyle: navStyle,
             radialHapticsEnabled: radialHapticsEnabled,
             radialSoundEnabled: radialSoundEnabled,
+            hasPullUpBar: hasPullUpBar,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -7231,6 +7808,7 @@ typedef $$ExerciseRowsTableCreateCompanionBuilder = ExerciseRowsCompanion
   required String secondaryMusclesCsv,
   required String equipmentNeeded,
   required String difficulty,
+  Value<int?> bodyweightProgressionTier,
   Value<bool> isDeadlift,
   Value<bool> isCompound,
   Value<int> rowid,
@@ -7243,6 +7821,7 @@ typedef $$ExerciseRowsTableUpdateCompanionBuilder = ExerciseRowsCompanion
   Value<String> secondaryMusclesCsv,
   Value<String> equipmentNeeded,
   Value<String> difficulty,
+  Value<int?> bodyweightProgressionTier,
   Value<bool> isDeadlift,
   Value<bool> isCompound,
   Value<int> rowid,
@@ -7276,6 +7855,10 @@ class $$ExerciseRowsTableFilterComposer
 
   ColumnFilters<String> get difficulty => $composableBuilder(
       column: $table.difficulty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get bodyweightProgressionTier => $composableBuilder(
+      column: $table.bodyweightProgressionTier,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isDeadlift => $composableBuilder(
       column: $table.isDeadlift, builder: (column) => ColumnFilters(column));
@@ -7314,6 +7897,10 @@ class $$ExerciseRowsTableOrderingComposer
   ColumnOrderings<String> get difficulty => $composableBuilder(
       column: $table.difficulty, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get bodyweightProgressionTier => $composableBuilder(
+      column: $table.bodyweightProgressionTier,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isDeadlift => $composableBuilder(
       column: $table.isDeadlift, builder: (column) => ColumnOrderings(column));
 
@@ -7347,6 +7934,9 @@ class $$ExerciseRowsTableAnnotationComposer
 
   GeneratedColumn<String> get difficulty => $composableBuilder(
       column: $table.difficulty, builder: (column) => column);
+
+  GeneratedColumn<int> get bodyweightProgressionTier => $composableBuilder(
+      column: $table.bodyweightProgressionTier, builder: (column) => column);
 
   GeneratedColumn<bool> get isDeadlift => $composableBuilder(
       column: $table.isDeadlift, builder: (column) => column);
@@ -7387,6 +7977,7 @@ class $$ExerciseRowsTableTableManager extends RootTableManager<
             Value<String> secondaryMusclesCsv = const Value.absent(),
             Value<String> equipmentNeeded = const Value.absent(),
             Value<String> difficulty = const Value.absent(),
+            Value<int?> bodyweightProgressionTier = const Value.absent(),
             Value<bool> isDeadlift = const Value.absent(),
             Value<bool> isCompound = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7398,6 +7989,7 @@ class $$ExerciseRowsTableTableManager extends RootTableManager<
             secondaryMusclesCsv: secondaryMusclesCsv,
             equipmentNeeded: equipmentNeeded,
             difficulty: difficulty,
+            bodyweightProgressionTier: bodyweightProgressionTier,
             isDeadlift: isDeadlift,
             isCompound: isCompound,
             rowid: rowid,
@@ -7409,6 +8001,7 @@ class $$ExerciseRowsTableTableManager extends RootTableManager<
             required String secondaryMusclesCsv,
             required String equipmentNeeded,
             required String difficulty,
+            Value<int?> bodyweightProgressionTier = const Value.absent(),
             Value<bool> isDeadlift = const Value.absent(),
             Value<bool> isCompound = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7420,6 +8013,7 @@ class $$ExerciseRowsTableTableManager extends RootTableManager<
             secondaryMusclesCsv: secondaryMusclesCsv,
             equipmentNeeded: equipmentNeeded,
             difficulty: difficulty,
+            bodyweightProgressionTier: bodyweightProgressionTier,
             isDeadlift: isDeadlift,
             isCompound: isCompound,
             rowid: rowid,
@@ -8569,6 +9163,231 @@ typedef $$ExtraActivityLogRowsTableProcessedTableManager
         ),
         ExtraActivityLogRow,
         PrefetchHooks Function()>;
+typedef $$CardioSessionRowsTableCreateCompanionBuilder
+    = CardioSessionRowsCompanion Function({
+  required String id,
+  required DateTime date,
+  required String type,
+  required double durationMinutes,
+  Value<double?> distanceKm,
+  required String intensityZone,
+  required double estimatedCaloriesBurned,
+  Value<String?> notes,
+  Value<int> rowid,
+});
+typedef $$CardioSessionRowsTableUpdateCompanionBuilder
+    = CardioSessionRowsCompanion Function({
+  Value<String> id,
+  Value<DateTime> date,
+  Value<String> type,
+  Value<double> durationMinutes,
+  Value<double?> distanceKm,
+  Value<String> intensityZone,
+  Value<double> estimatedCaloriesBurned,
+  Value<String?> notes,
+  Value<int> rowid,
+});
+
+class $$CardioSessionRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $CardioSessionRowsTable> {
+  $$CardioSessionRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get durationMinutes => $composableBuilder(
+      column: $table.durationMinutes,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get intensityZone => $composableBuilder(
+      column: $table.intensityZone, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get estimatedCaloriesBurned => $composableBuilder(
+      column: $table.estimatedCaloriesBurned,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+}
+
+class $$CardioSessionRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CardioSessionRowsTable> {
+  $$CardioSessionRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get durationMinutes => $composableBuilder(
+      column: $table.durationMinutes,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get intensityZone => $composableBuilder(
+      column: $table.intensityZone,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get estimatedCaloriesBurned => $composableBuilder(
+      column: $table.estimatedCaloriesBurned,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CardioSessionRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CardioSessionRowsTable> {
+  $$CardioSessionRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<double> get durationMinutes => $composableBuilder(
+      column: $table.durationMinutes, builder: (column) => column);
+
+  GeneratedColumn<double> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => column);
+
+  GeneratedColumn<String> get intensityZone => $composableBuilder(
+      column: $table.intensityZone, builder: (column) => column);
+
+  GeneratedColumn<double> get estimatedCaloriesBurned => $composableBuilder(
+      column: $table.estimatedCaloriesBurned, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+}
+
+class $$CardioSessionRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CardioSessionRowsTable,
+    CardioSessionRow,
+    $$CardioSessionRowsTableFilterComposer,
+    $$CardioSessionRowsTableOrderingComposer,
+    $$CardioSessionRowsTableAnnotationComposer,
+    $$CardioSessionRowsTableCreateCompanionBuilder,
+    $$CardioSessionRowsTableUpdateCompanionBuilder,
+    (
+      CardioSessionRow,
+      BaseReferences<_$AppDatabase, $CardioSessionRowsTable, CardioSessionRow>
+    ),
+    CardioSessionRow,
+    PrefetchHooks Function()> {
+  $$CardioSessionRowsTableTableManager(
+      _$AppDatabase db, $CardioSessionRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CardioSessionRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CardioSessionRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CardioSessionRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<DateTime> date = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<double> durationMinutes = const Value.absent(),
+            Value<double?> distanceKm = const Value.absent(),
+            Value<String> intensityZone = const Value.absent(),
+            Value<double> estimatedCaloriesBurned = const Value.absent(),
+            Value<String?> notes = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CardioSessionRowsCompanion(
+            id: id,
+            date: date,
+            type: type,
+            durationMinutes: durationMinutes,
+            distanceKm: distanceKm,
+            intensityZone: intensityZone,
+            estimatedCaloriesBurned: estimatedCaloriesBurned,
+            notes: notes,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required DateTime date,
+            required String type,
+            required double durationMinutes,
+            Value<double?> distanceKm = const Value.absent(),
+            required String intensityZone,
+            required double estimatedCaloriesBurned,
+            Value<String?> notes = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CardioSessionRowsCompanion.insert(
+            id: id,
+            date: date,
+            type: type,
+            durationMinutes: durationMinutes,
+            distanceKm: distanceKm,
+            intensityZone: intensityZone,
+            estimatedCaloriesBurned: estimatedCaloriesBurned,
+            notes: notes,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CardioSessionRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CardioSessionRowsTable,
+    CardioSessionRow,
+    $$CardioSessionRowsTableFilterComposer,
+    $$CardioSessionRowsTableOrderingComposer,
+    $$CardioSessionRowsTableAnnotationComposer,
+    $$CardioSessionRowsTableCreateCompanionBuilder,
+    $$CardioSessionRowsTableUpdateCompanionBuilder,
+    (
+      CardioSessionRow,
+      BaseReferences<_$AppDatabase, $CardioSessionRowsTable, CardioSessionRow>
+    ),
+    CardioSessionRow,
+    PrefetchHooks Function()>;
 typedef $$AdjustmentLogRowsTableCreateCompanionBuilder
     = AdjustmentLogRowsCompanion Function({
   required String id,
@@ -10050,6 +10869,8 @@ class $AppDatabaseManager {
       $$LoggedSetRowsTableTableManager(_db, _db.loggedSetRows);
   $$ExtraActivityLogRowsTableTableManager get extraActivityLogRows =>
       $$ExtraActivityLogRowsTableTableManager(_db, _db.extraActivityLogRows);
+  $$CardioSessionRowsTableTableManager get cardioSessionRows =>
+      $$CardioSessionRowsTableTableManager(_db, _db.cardioSessionRows);
   $$AdjustmentLogRowsTableTableManager get adjustmentLogRows =>
       $$AdjustmentLogRowsTableTableManager(_db, _db.adjustmentLogRows);
   $$PlanCheckpointRowsTableTableManager get planCheckpointRows =>

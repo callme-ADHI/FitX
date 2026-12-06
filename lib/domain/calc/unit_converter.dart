@@ -6,11 +6,35 @@ import 'calc_constants.dart';
 class UnitConverter {
   UnitConverter._();
 
+  static const double kmToMilesFactor = 0.6213711922;
+
   static double kgToLb(double kg) => kg * CalcConstants.kgToLb;
   static double lbToKg(double lb) => lb / CalcConstants.kgToLb;
 
   static double cmToInches(double cm) => cm * CalcConstants.cmToInches;
   static double inchesToCm(double inches) => inches / CalcConstants.cmToInches;
+
+  static double toDisplayDistance(double km, UnitPreference unit) {
+    return unit == UnitPreference.metric ? km : km * kmToMilesFactor;
+  }
+
+  static double fromInputDistance(double inputDist, UnitPreference unit) {
+    return unit == UnitPreference.metric
+        ? inputDist
+        : inputDist / kmToMilesFactor;
+  }
+
+  static String distanceUnitLabel(UnitPreference unit) =>
+      unit == UnitPreference.metric ? 'km' : 'mi';
+
+  static String formatDistance(
+    double km,
+    UnitPreference unit, {
+    int decimals = 1,
+  }) {
+    final val = toDisplayDistance(km, unit);
+    return '${val.toStringAsFixed(decimals)} ${distanceUnitLabel(unit)}';
+  }
 
   static double toDisplayWeight(double weightKg, UnitPreference unit) {
     return unit == UnitPreference.metric ? weightKg : kgToLb(weightKg);

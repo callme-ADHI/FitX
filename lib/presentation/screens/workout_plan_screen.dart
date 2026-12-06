@@ -10,6 +10,8 @@ import '../../core/utils/formatters.dart';
 import '../../data/seed/exercise_catalog.dart';
 import '../../domain/calc/adaptive_scheduler.dart';
 import '../../domain/calc/calc_constants.dart';
+import '../../domain/calc/cardio_calc.dart';
+import '../../domain/calc/plan_calc.dart';
 import '../../domain/calc/strength_calc.dart';
 import '../../domain/calc/unit_converter.dart';
 import '../../domain/models/entities.dart';
@@ -17,15 +19,55 @@ import '../../domain/models/enums.dart';
 import '../widgets/fitx_components.dart';
 import '../widgets/strength_trend_chart.dart';
 
+enum _PlanHorizon { weekly, monthly }
+
+/// Shared rolling-window set aggregator used by both Monthly Plan and 4-Wk Drilldown.
+double _loggedSetsInWindow({
+  required MuscleGroup muscle,
+  required DateTime windowStart,
+  required DateTime windowEnd,
+  required List<SessionLog> sessions,
+  required List<ExtraActivityLog> extraActivities,
+}) {
+  var totalSets = 0.0;
+  for (final s in sessions) {
+    final d = AdaptiveScheduler.dateOnly(s.date);
+    if (!d.isBefore(windowStart) && d.isBefore(windowEnd)) {
+      for (final exLog in s.exercises) {
+        final ex = ExerciseCatalog.findById(exLog.exerciseId);
+        if (ex == null) continue;
+        if (ex.primaryMuscle == muscle) {
+          totalSets += exLog.sets.length;
+        } else if (ex.secondaryMuscles.contains(muscle)) {
+          totalSets +=
+              exLog.sets.length * CalcConstants.secondaryMuscleSetCredit;
+        }
+      }
+    }
+  }
+  for (final extra in extraActivities) {
+    final d = AdaptiveScheduler.dateOnly(extra.date);
+    if (!d.isBefore(windowStart) &&
+        d.isBefore(windowEnd) &&
+        extra.muscleGroupTag == muscle) {
+      totalSets += extra.bonusSetCredit;
+    }
+  }
+  return totalSets;
+}
+
 /// Screen 5: Workout Plan.
-/// Shows:
-/// 1) Inline active alerts (SkipAlerts, PlateauAlerts, volume imbalances)
-/// 2) Next suggested session with WHY + actual filtered exercises, sets×reps & target weights
-/// 3) This week's nutrition target alongside (calories + full macro grams + mealSplit + food guidance)
-/// 4) This week's muscle ledger per muscle group with % complete, last-trained date, recovery status
-/// 5) Tap any muscle group to drill into 4-week sets, completion %, and e1RM history
-class WorkoutPlanScreen extends ConsumerWidget {
+/// Supports toggling between Weekly Plan (live rolling 7-day execution) and
+/// Monthly Plan (4-week volume, conditioning, checkpoint & nutrition blueprint).
+class WorkoutPlanScreen extends ConsumerStatefulWidget {
   const WorkoutPlanScreen({super.key});
+
+  @override
+  ConsumerState<WorkoutPlanScreen> createState() => _WorkoutPlanScreenState();
+}
+
+class _WorkoutPlanScreenState extends ConsumerState<WorkoutPlanScreen> {
+  _PlanHorizon _horizon = _PlanHorizon.weekly;
 
   void _openMuscleDrillDown(
     BuildContext context, {
@@ -53,14 +95,16 @@ class WorkoutPlanScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final profile = ref.watch(profileStreamProvider).valueOrNull;
     final goal = ref.watch(goalStreamProvider).valueOrNull;
+    final plan = ref.watch(computedPlanProvider);
     final ledgers = ref.watch(ledgersStreamProvider).valueOrNull ?? [];
     final recovery = ref.watch(recoverySettingsStreamProvider).valueOrNull ?? {};
     final nextSession = ref.watch(nextSessionRecommendationProvider);
     final suggestedExercises = ref.watch(suggestedSessionExercisesProvider);
     final nutrition = ref.watch(effectiveNutritionProvider);
+    final cardioLedger = ref.watch(cardioLedgerProvider);
     final equipment = ref.watch(effectiveEquipmentContextProvider);
     final skipAlerts = ref.watch(skipAlertsStreamProvider).valueOrNull ?? [];
     final plateauAlerts =
@@ -69,6 +113,8 @@ class WorkoutPlanScreen extends ConsumerWidget {
             .toList();
     final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
     final extras = ref.watch(extraActivitiesStreamProvider).valueOrNull ?? [];
+    final checkpoints =
+        ref.watch(checkpointsStreamProvider).valueOrNull ?? const [];
 
     if (profile == null || goal == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -102,6 +148,12 @@ class WorkoutPlanScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
         children: [
+          _PlanHorizonToggle(
+            horizon: _horizon,
+            onChanged: (next) => setState(() => _horizon = next),
+          ),
+          const SizedBox(height: 14),
+
           // 1. INLINE ACTIVE ALERTS (never buried in a separate tab)
           if (plateauAlerts.isNotEmpty || skipAlerts.isNotEmpty) ...[
             const SectionLabel('Plan Alerts'),
@@ -205,7 +257,28 @@ class WorkoutPlanScreen extends ConsumerWidget {
             const SizedBox(height: 8),
           ],
 
-          // Rolling window header
+          if (_horizon == _PlanHorizon.monthly) ...[
+            _MonthlyPlanView(
+              profile: profile,
+              goal: goal,
+              plan: plan,
+              ledgers: sortedLedgers,
+              cardioLedger: cardioLedger,
+              nutrition: nutrition,
+              sessions: sessions,
+              extraActivities: extras,
+              checkpoints: checkpoints,
+              weekStart: weekStart,
+              onSelectMuscle: (ledger) => _openMuscleDrillDown(
+                context,
+                ledger: ledger,
+                profile: profile,
+                sessions: sessions,
+                extraActivities: extras,
+              ),
+            ),
+          ] else ...[
+            // Rolling window header
           FitxCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +370,79 @@ class WorkoutPlanScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
 
-          // 2. NEXT SUGGESTED SESSION (WHY + FULL EXERCISE PRESCRIPTION)
+          // 2. NEXT SUGGESTED SESSION (WHY + FULL EXERCISE PRESCRIPTION + CARDIO PRIORITY)
+          if (cardioLedger != null) ...[
+            const SectionLabel('Conditioning & Cardio Ledger (Section 7)'),
+            const SizedBox(height: 8),
+            FitxCard(
+              borderColor: cardioLedger.isDangerAcwr
+                  ? FitxColors.danger
+                  : FitxColors.border,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${cardioLedger.profile.cardioPriority.label} Priority · ${cardioLedger.profile.frequencyRangeLabel}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      MinimalTag(
+                        '${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions',
+                        color: cardioLedger.remainingSessions == 0
+                            ? FitxColors.success
+                            : FitxColors.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    cardioLedger.profile.guidanceNote,
+                    style: const TextStyle(
+                      color: FitxColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      MinimalTag(
+                        '${cardioLedger.minutesThisWeek.round()} min · ${cardioLedger.caloriesBurnedThisWeek.round()} kcal',
+                      ),
+                      MinimalTag(
+                        'Z2/Mod: ${cardioLedger.lowOrModerateSessionsThisWeek} · High: ${cardioLedger.highIntensitySessionsThisWeek}',
+                      ),
+                      MinimalTag(
+                        cardioLedger.acwr == null
+                            ? 'ACWR: ${cardioLedger.acwrZone.label}'
+                            : 'ACWR ${cardioLedger.acwr!.toStringAsFixed(2)} · ${cardioLedger.acwrZone.label}',
+                        color: cardioLedger.isDangerAcwr
+                            ? FitxColors.danger
+                            : (cardioLedger.acwrZone.name == 'sweetSpot'
+                                ? FitxColors.success
+                                : FitxColors.textSecondary),
+                      ),
+                      if (cardioLedger.profile.isMaintainConvention)
+                        const MinimalTag(
+                          '150 min/wk Industry Convention',
+                          color: FitxColors.secondary,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+
           const SectionLabel('Next Suggested Session'),
           const SizedBox(height: 8),
           FitxCard(
@@ -374,7 +519,9 @@ class WorkoutPlanScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${item.exercise.primaryMuscle.label} · ${item.progressionReason}',
+                                '${item.exercise.primaryMuscle.label}'
+                                '${item.ladderStatus != null ? ' · Tier ${item.ladderStatus!.currentTier}/${item.ladderStatus!.maxTier}' : ''}'
+                                ' · ${item.progressionReason}',
                                 style: const TextStyle(
                                   color: FitxColors.textSecondary,
                                   fontSize: 11.5,
@@ -410,16 +557,19 @@ class WorkoutPlanScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      MetricValue(
-                        label: 'Daily Intake & Macros',
-                        value:
-                            '${nutrition.target.caloriesKcal.round()} kcal',
-                        valueColor: FitxColors.primary,
-                        subtitle:
-                            '${nutrition.target.proteinGrams.round()}g protein / '
-                            '${nutrition.target.carbGrams.round()}g carbs / '
-                            '${nutrition.target.fatGrams.round()}g fat',
+                      Expanded(
+                        child: MetricValue(
+                          label: 'Daily Intake & Macros',
+                          value:
+                              '${nutrition.target.caloriesKcal.round()} kcal',
+                          valueColor: FitxColors.primary,
+                          subtitle:
+                              '${nutrition.target.proteinGrams.round()}g protein / '
+                              '${nutrition.target.carbGrams.round()}g carbs / '
+                              '${nutrition.target.fatGrams.round()}g fat',
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       MinimalTag(nutrition.target.dietType.label),
                     ],
                   ),
@@ -629,8 +779,512 @@ class WorkoutPlanScreen extends ConsumerWidget {
               ),
             );
           }),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _PlanHorizonToggle extends StatelessWidget {
+  const _PlanHorizonToggle({
+    required this.horizon,
+    required this.onChanged,
+  });
+
+  final _PlanHorizon horizon;
+  final ValueChanged<_PlanHorizon> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: FitxColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: FitxColors.border),
+      ),
+      child: Row(
+        children: [
+          _buildSegment(
+            label: 'Weekly Plan',
+            selected: horizon == _PlanHorizon.weekly,
+            onTap: () => onChanged(_PlanHorizon.weekly),
+          ),
+          _buildSegment(
+            label: 'Monthly Plan (4 Wks)',
+            selected: horizon == _PlanHorizon.monthly,
+            onTap: () => onChanged(_PlanHorizon.monthly),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegment({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: selected ? FitxColors.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected
+                    ? FitxColors.textPrimary
+                    : FitxColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthlyPlanView extends StatelessWidget {
+  const _MonthlyPlanView({
+    required this.profile,
+    required this.goal,
+    required this.plan,
+    required this.ledgers,
+    required this.cardioLedger,
+    required this.nutrition,
+    required this.sessions,
+    required this.extraActivities,
+    required this.checkpoints,
+    required this.weekStart,
+    required this.onSelectMuscle,
+  });
+
+  final UserProfile profile;
+  final Goal goal;
+  final ComputedPlan? plan;
+  final List<MuscleLedger> ledgers;
+  final CardioLedger? cardioLedger;
+  final ({
+    NutritionTarget target,
+    double proteinPerKg,
+    NutritionFoodGuidance guidance,
+  })? nutrition;
+  final List<SessionLog> sessions;
+  final List<ExtraActivityLog> extraActivities;
+  final List<PlanCheckpoint> checkpoints;
+  final DateTime weekStart;
+  final ValueChanged<MuscleLedger> onSelectMuscle;
+
+  @override
+  Widget build(BuildContext context) {
+    final monthEnd = weekStart.add(const Duration(days: 27));
+    final currentWeekNum = math.max(
+      1,
+      (weekStart.difference(AdaptiveScheduler.dateOnly(profile.startDate)).inDays ~/ 7) +
+          1,
+    );
+    final rolling28Start = weekStart.subtract(const Duration(days: 21));
+    final rolling28End = weekStart.add(const Duration(days: 7));
+
+    final monthlyResistanceSets = ledgers.fold<double>(
+      0.0,
+      (sum, l) => sum + (l.targetSets * 4),
+    );
+    final monthlyLogged28d = ledgers.fold<double>(
+      0.0,
+      (sum, l) =>
+          sum +
+          _loggedSetsInWindow(
+            muscle: l.muscleGroup,
+            windowStart: rolling28Start,
+            windowEnd: rolling28End,
+            sessions: sessions,
+            extraActivities: extraActivities,
+          ),
+    );
+
+    final allCheckpoints =
+        checkpoints.isNotEmpty ? checkpoints : (plan?.checkpoints ?? const []);
+    final upcoming4 = allCheckpoints
+        .where(
+          (c) =>
+              c.weekNumber >= currentWeekNum &&
+              c.weekNumber < currentWeekNum + 4,
+        )
+        .toList();
+    final breaksInMonth = (plan?.dietBreaks ?? const <DietBreakWindow>[])
+        .where(
+          (b) =>
+              b.startWeek >= currentWeekNum &&
+              b.startWeek < currentWeekNum + 4,
+        )
+        .toList();
+
+    final weeklyDeltaKg = plan?.weeklyWeightChangeKg ?? 0.0;
+    final prevCpWeight = allCheckpoints
+        .where((c) => c.weekNumber == currentWeekNum - 1)
+        .map((c) => c.projectedWeightKg)
+        .firstOrNull;
+    final baselineStartKg = prevCpWeight ??
+        (upcoming4.isNotEmpty
+            ? upcoming4.first.projectedWeightKg -
+                (upcoming4.first.isMaintenanceBreak ? 0.0 : weeklyDeltaKg)
+            : profile.weightKg);
+    final projected4WkDelta = upcoming4.isNotEmpty
+        ? upcoming4.last.projectedWeightKg - baselineStartKg
+        : weeklyDeltaKg * 4;
+
+    final sortedByTarget = [...ledgers]
+      ..sort((a, b) => b.targetSets.compareTo(a.targetSets));
+
+    final cardioProfile = cardioLedger?.profile ?? plan?.conditioningProfile;
+    final monthlyCardioTarget = (cardioProfile?.weeklyTargetSessions ?? 0) * 4;
+    final monthlyMaxHiit = (cardioProfile?.maxHighIntensityPerWeek ?? 0) * 4;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. 4-WEEK BLOCK SUMMARY
+        FitxCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '4-Week Plan · Weeks $currentWeekNum–${currentWeekNum + 3}',
+                          style: const TextStyle(
+                            color: FitxColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${FitxFormatters.shortDate(weekStart)} – ${FitxFormatters.shortDate(monthEnd)}',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  MinimalTag(goal.bodyTypePreset.label),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: MetricValue(
+                      label: '4-Wk Volume',
+                      value: '${FitxFormatters.setsCount(monthlyResistanceSets)} sets',
+                      subtitle: '${profile.trainingDaysPerWeek * 4} resistance days',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: MetricValue(
+                      label: '4-Wk Weight Δ',
+                      value: UnitConverter.formatWeightDelta(
+                        projected4WkDelta,
+                        profile.unitPreference,
+                      ),
+                      valueColor: FitxColors.secondary,
+                      subtitle: plan == null
+                          ? 'Deterministic rate'
+                          : '${plan!.projectedWeeks} wks total goal',
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 20),
+              Text(
+                'Rolling 28-day completed volume: ${FitxFormatters.setsCount(monthlyLogged28d)} sets across all muscle groups.',
+                style: const TextStyle(
+                  color: FitxColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // 2. MONTHLY CONDITIONING PLAN
+        if (cardioProfile != null) ...[
+          const SectionLabel('4-Week Conditioning & Cardio Target'),
+          const SizedBox(height: 8),
+          FitxCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${cardioProfile.cardioPriority.label} Priority · ${cardioProfile.frequencyRangeLabel}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    MinimalTag(
+                      '$monthlyCardioTarget sessions / 4 wks',
+                      color: FitxColors.primary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  cardioProfile.guidanceNote,
+                  style: const TextStyle(
+                    color: FitxColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    MinimalTag(
+                      monthlyMaxHiit == 0
+                          ? 'Zone 2 / Low Intensity Only'
+                          : 'Max $monthlyMaxHiit high-intensity / 4 wks',
+                    ),
+                    if (cardioLedger != null)
+                      MinimalTag(
+                        '28d avg load: ${cardioLedger!.chronic28DayWeeklyAvgLoad.round()} AU/wk',
+                      ),
+                    if (cardioProfile.isMaintainConvention)
+                      const MinimalTag(
+                        '600 min / 4 wks (150m/wk)',
+                        color: FitxColors.secondary,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+
+        // 3. MONTHLY NUTRITION & DIET BREAK SCHEDULE
+        if (nutrition != null) ...[
+          const SectionLabel('Monthly Nutrition & Refeed Cadence'),
+          const SizedBox(height: 8),
+          FitxCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: MetricValue(
+                        label: 'Daily Budget (${goal.goalType.label})',
+                        value:
+                            '${nutrition!.target.caloriesKcal.round()} kcal / day',
+                        valueColor: FitxColors.primary,
+                        subtitle:
+                            '~${(nutrition!.target.caloriesKcal * 28).round()} kcal / 28-day block · '
+                            '${nutrition!.target.proteinGrams.round()}P / '
+                            '${nutrition!.target.carbGrams.round()}C / '
+                            '${nutrition!.target.fatGrams.round()}F',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    MinimalTag(nutrition!.target.dietType.label),
+                  ],
+                ),
+                if (breaksInMonth.isNotEmpty) ...[
+                  const Divider(height: 18),
+                  ...breaksInMonth.map((b) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          'Scheduled Diet Break: Week ${b.startWeek} (${b.durationWeeks} wk at maintenance TDEE) to support adherence & metabolism.',
+                          style: const TextStyle(
+                            color: FitxColors.secondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      )),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+
+        // 4. 4-WEEK MILESTONE CHECKPOINTS
+        const SectionLabel('Next 4 Weekly Checkpoints'),
+        const SizedBox(height: 8),
+        FitxCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (upcoming4.isEmpty)
+                const Text(
+                  'Log measurements or rebuild your goal to populate 4-week checkpoints.',
+                  style: TextStyle(color: FitxColors.textSecondary, fontSize: 12.5),
+                )
+              else
+                ...upcoming4.map((cp) {
+                  final offsetWeeks = cp.weekNumber - currentWeekNum;
+                  final cpStart = weekStart.add(Duration(days: offsetWeeks * 7));
+                  final cpEnd = cpStart.add(const Duration(days: 6));
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Week ${cp.weekNumber} · ${FitxFormatters.shortDate(cpStart)} – ${FitxFormatters.shortDate(cpEnd)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              if (cp.projectedKeyLift != null)
+                                Text(
+                                  'Proj. weight ${UnitConverter.formatWeight(cp.projectedWeightKg, profile.unitPreference)} · Key lift ~${UnitConverter.formatWeight(cp.projectedKeyLift!, profile.unitPreference)}',
+                                  style: const TextStyle(
+                                    color: FitxColors.textSecondary,
+                                    fontSize: 11.5,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  'Projected weight ${UnitConverter.formatWeight(cp.projectedWeightKg, profile.unitPreference)}',
+                                  style: const TextStyle(
+                                    color: FitxColors.textSecondary,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        MinimalTag(
+                          cp.isMaintenanceBreak ? 'Diet Break' : cp.phaseLabel,
+                          color: cp.isMaintenanceBreak
+                              ? FitxColors.secondary
+                              : FitxColors.textPrimary,
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => context.go('/progress?tab=1'),
+                      child: const Text('Transformation Map'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => context.push('/plan/simulator'),
+                      child: const Text('What-If Simulator'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // 5. 4-WEEK PER-MUSCLE VOLUME TARGETS
+        const SectionLabel('4-Week Muscle Volume Targets (Tap for History)'),
+        const SizedBox(height: 8),
+        ...sortedByTarget.map((ledger) {
+          final target28 = ledger.targetSets * 4;
+          final logged28 = _loggedSetsInWindow(
+            muscle: ledger.muscleGroup,
+            windowStart: rolling28Start,
+            windowEnd: rolling28End,
+            sessions: sessions,
+            extraActivities: extraActivities,
+          );
+          final ratio = target28 <= 0 ? 1.0 : (logged28 / target28).clamp(0.0, 1.0);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FitxCard(
+              padding: const EdgeInsets.all(14),
+              onTap: () => onSelectMuscle(ledger),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ledger.muscleGroup.label,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${FitxFormatters.setsCount(target28)} sets / 4 wks '
+                        '(${FitxFormatters.setsCount(ledger.targetSets)}/wk)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          color: FitxColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: ratio,
+                    backgroundColor: FitxColors.surfaceElevated,
+                    color: ratio >= 1.0 ? FitxColors.success : FitxColors.accent,
+                    minHeight: 5,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Last 28d logged: ${FitxFormatters.setsCount(logged28)} sets '
+                    '(${(ratio * 100).round()}% of 4-week target)',
+                    style: const TextStyle(
+                      color: FitxColors.textSecondary,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 }
@@ -661,32 +1315,13 @@ class _MuscleHistorySheet extends StatelessWidget {
     for (var w = 3; w >= 0; w--) {
       final wStart = currentWeekStart.subtract(Duration(days: w * 7));
       final wEnd = wStart.add(const Duration(days: 7));
-      double totalSets = 0.0;
-
-      for (final s in sessions) {
-        final d = AdaptiveScheduler.dateOnly(s.date);
-        if (!d.isBefore(wStart) && d.isBefore(wEnd)) {
-          for (final exLog in s.exercises) {
-            final ex = ExerciseCatalog.findById(exLog.exerciseId);
-            if (ex == null) continue;
-            if (ex.primaryMuscle == ledger.muscleGroup) {
-              totalSets += exLog.sets.length;
-            } else if (ex.secondaryMuscles.contains(ledger.muscleGroup)) {
-              totalSets +=
-                  exLog.sets.length * CalcConstants.secondaryMuscleSetCredit;
-            }
-          }
-        }
-      }
-
-      for (final extra in extraActivities) {
-        final d = AdaptiveScheduler.dateOnly(extra.date);
-        if (!d.isBefore(wStart) &&
-            d.isBefore(wEnd) &&
-            extra.muscleGroupTag == ledger.muscleGroup) {
-          totalSets += extra.bonusSetCredit;
-        }
-      }
+      final totalSets = _loggedSetsInWindow(
+        muscle: ledger.muscleGroup,
+        windowStart: wStart,
+        windowEnd: wEnd,
+        sessions: sessions,
+        extraActivities: extraActivities,
+      );
 
       final pct = ledger.targetSets <= 0
           ? 1.0

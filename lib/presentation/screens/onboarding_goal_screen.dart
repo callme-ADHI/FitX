@@ -25,36 +25,105 @@ class OnboardingGoalScreen extends ConsumerStatefulWidget {
 class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
   final _targetWeightController = TextEditingController();
   final _targetBfController = TextEditingController();
+  final _calorieController = TextEditingController();
 
   GoalType _goalType = GoalType.cut;
   BodyTypePreset _preset = BodyTypePreset.lean;
   TimelinePreference _timeline = TimelinePreference.sustainable;
   DietType _dietType = DietType.balanced;
+  double? _customCalories;
+  bool _hasCustomCalories = false;
   bool _initialized = false;
+  bool _formBuiltOnce = false;
   bool _saving = false;
 
   @override
   void dispose() {
     _targetWeightController.dispose();
     _targetBfController.dispose();
+    _calorieController.dispose();
     super.dispose();
   }
 
-  void _initFromExisting(UserProfile profile, Goal? existing) {
+  void _syncAutoCaloriesIfNeeded(UserProfile profile, double? measuredBf) {
+    if (_hasCustomCalories) return;
+    final autoCalories = PlanCalc.computePlan(
+      profile: profile,
+      goal: _draftGoal(profile),
+      measuredBodyFatPercent: measuredBf,
+    ).targetDailyCalories;
+    final autoText = autoCalories.round().toString();
+    if (_calorieController.text != autoText) {
+      _calorieController.text = autoText;
+    }
+  }
+
+  void _scheduleAutoCaloriesSync(UserProfile profile, double? measuredBf) {
+    if (_hasCustomCalories) return;
+    final autoText = PlanCalc.computePlan(
+      profile: profile,
+      goal: _draftGoal(profile),
+      measuredBodyFatPercent: measuredBf,
+    ).targetDailyCalories.round().toString();
+    if (_calorieController.text == autoText) return;
+    if (!_formBuiltOnce) {
+      _calorieController.text = autoText;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _hasCustomCalories) return;
+      final latestText = PlanCalc.computePlan(
+        profile: profile,
+        goal: _draftGoal(profile),
+        measuredBodyFatPercent: measuredBf,
+      ).targetDailyCalories.round().toString();
+      if (_calorieController.text != latestText) {
+        _calorieController.text = latestText;
+      }
+    });
+  }
+
+  void _initFromExisting(
+    UserProfile profile,
+    Goal? existing,
+    double? measuredBf,
+  ) {
     if (_initialized || existing == null) return;
     _initialized = true;
-    _goalType = existing.goalType;
-    _preset = existing.bodyTypePreset;
-    _timeline = existing.timelinePreference;
-    _dietType = existing.dietType;
-    if (existing.targetWeightKg != null) {
-      _targetWeightController.text = UnitConverter.toDisplayWeight(
-        existing.targetWeightKg!,
-        profile.unitPreference,
-      ).toStringAsFixed(1);
+    final targetWText = existing.targetWeightKg != null
+        ? UnitConverter.toDisplayWeight(
+            existing.targetWeightKg!,
+            profile.unitPreference,
+          ).toStringAsFixed(1)
+        : null;
+    final targetBfText = existing.targetBFPercent?.toStringAsFixed(1);
+    final calorieText = existing.currentDailyCalories.round().toString();
+
+    void applyState() {
+      _goalType = existing.goalType;
+      _preset = existing.bodyTypePreset;
+      _timeline = existing.timelinePreference;
+      _dietType = existing.dietType;
+      if (targetWText != null) _targetWeightController.text = targetWText;
+      if (targetBfText != null) _targetBfController.text = targetBfText;
+      final formulaDefault = PlanCalc.computePlan(
+        profile: profile,
+        goal: _draftGoal(profile),
+        measuredBodyFatPercent: measuredBf,
+      ).targetDailyCalories;
+      _customCalories = existing.currentDailyCalories;
+      _hasCustomCalories =
+          (existing.currentDailyCalories - formulaDefault).abs() >= 10;
+      _calorieController.text = calorieText;
     }
-    if (existing.targetBFPercent != null) {
-      _targetBfController.text = existing.targetBFPercent!.toStringAsFixed(1);
+
+    if (!_formBuiltOnce) {
+      applyState();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(applyState);
+      });
     }
   }
 
@@ -77,12 +146,12 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
       targetBFPercent: targetBf,
       timelinePreference: _timeline,
       dietType: _dietType,
-      currentDailyCalories: 2000,
+      currentDailyCalories: _customCalories ?? 2000,
       createdDate: DateTime.now(),
     );
   }
 
-  Future<void> _save(UserProfile profile) async {
+  Future<void> _save(UserProfile profile, double selectedCalories) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
@@ -95,6 +164,7 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
       await ref.read(repositoryProvider).saveGoalAndInitializePlan(
             profile: profile,
             goal: goal,
+            customDailyCalories: _hasCustomCalories ? selectedCalories : null,
           );
       if (!mounted) return;
       if (widget.isEditMode) {
@@ -109,22 +179,50 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(profileStreamProvider).valueOrNull;
-    final existingGoal = ref.watch(goalStreamProvider).valueOrNull;
+    final profileAsync = ref.watch(profileStreamProvider);
+    final goalAsync = ref.watch(goalStreamProvider);
+    final measurementsAsync = ref.watch(measurementsStreamProvider);
+    final profile = profileAsync.valueOrNull;
+    final existingGoal = goalAsync.valueOrNull;
     final measuredBf = ref.watch(latestBodyFatProvider)?.bodyFatPercent;
 
-    if (profile == null) {
+    if (profileAsync.isLoading ||
+        goalAsync.isLoading ||
+        measurementsAsync.isLoading ||
+        profile == null) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    _initFromExisting(profile, existingGoal);
-    final preview = PlanCalc.computePlan(
+    _initFromExisting(profile, existingGoal, measuredBf);
+
+    final draftGoal = _draftGoal(profile);
+    final formulaPlan = PlanCalc.computePlan(
       profile: profile,
-      goal: _draftGoal(profile),
+      goal: draftGoal,
       measuredBodyFatPercent: measuredBf,
     );
+    final activeCalories = (_hasCustomCalories && _customCalories != null)
+        ? _customCalories!
+        : formulaPlan.targetDailyCalories;
+
+    _scheduleAutoCaloriesSync(profile, measuredBf);
+
+    final preview = PlanCalc.computePlan(
+      profile: profile,
+      goal: draftGoal,
+      measuredBodyFatPercent: measuredBf,
+      overrideDailyCalories: _hasCustomCalories ? activeCalories : null,
+    );
+
+    final wrongDirectionForCut =
+        _goalType == GoalType.cut && preview.weeklyWeightChangeKg >= 0;
+    final wrongDirectionForBulk =
+        _goalType == GoalType.bulk && preview.weeklyWeightChangeKg <= 0;
+    const sliderMin = 1200.0;
+    const sliderMax = 4500.0;
+    _formBuiltOnce = true;
 
     return Scaffold(
       appBar: AppBar(
@@ -153,7 +251,10 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                 child: FitxCard(
                   padding: const EdgeInsets.all(12),
                   borderColor: selected ? FitxColors.accent : FitxColors.border,
-                  onTap: () => setState(() => _goalType = g),
+                  onTap: () => setState(() {
+                    _goalType = g;
+                    _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                  }),
                   child: Row(
                     children: [
                       Expanded(
@@ -201,7 +302,10 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                 child: FitxCard(
                   padding: const EdgeInsets.all(12),
                   borderColor: selected ? FitxColors.accent : FitxColors.border,
-                  onTap: () => setState(() => _preset = p),
+                  onTap: () => setState(() {
+                    _preset = p;
+                    _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                  }),
                   child: Row(
                     children: [
                       Expanded(
@@ -250,7 +354,10 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                     vertical: 10,
                   ),
                   borderColor: selected ? FitxColors.accent : FitxColors.border,
-                  onTap: () => setState(() => _dietType = d),
+                  onTap: () => setState(() {
+                    _dietType = d;
+                    _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                  }),
                   child: Row(
                     children: [
                       Expanded(
@@ -294,7 +401,9 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                 Expanded(
                   child: TextField(
                     controller: _targetWeightController,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() {
+                      _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                    }),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
@@ -307,7 +416,9 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                 Expanded(
                   child: TextField(
                     controller: _targetBfController,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() {
+                      _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                    }),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
@@ -333,7 +444,10 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                       padding: const EdgeInsets.all(12),
                       borderColor:
                           selected ? FitxColors.accent : FitxColors.border,
-                      onTap: () => setState(() => _timeline = t),
+                      onTap: () => setState(() {
+                        _timeline = t;
+                        _syncAutoCaloriesIfNeeded(profile, measuredBf);
+                      }),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -361,26 +475,124 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Live deterministic calc engine preview (always full macro breakdown)
-            const SectionLabel('Deterministic Engine Preview'),
+            // User-editable Daily Calorie Intake + Instant Weeks Preview
+            SectionLabel(
+              'Daily Calorie Intake',
+              trailing: _hasCustomCalories
+                  ? TextButton(
+                      onPressed: () => setState(() {
+                        _hasCustomCalories = false;
+                        _customCalories = formulaPlan.targetDailyCalories;
+                        _calorieController.text =
+                            formulaPlan.targetDailyCalories.round().toString();
+                      }),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Reset Auto (${formulaPlan.targetDailyCalories.round()})',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: FitxColors.primary,
+                        ),
+                      ),
+                    )
+                  : const MinimalTag(
+                      'Engine Default',
+                      color: FitxColors.textSecondary,
+                    ),
+            ),
             const SizedBox(height: 8),
             FitxCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _calorieController,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: 'Daily Intake (kcal)',
+                            helperText:
+                                'TDEE ${preview.tdee.round()} kcal · Recommended ${formulaPlan.targetDailyCalories.round()} kcal',
+                          ),
+                          onChanged: (val) {
+                            final parsed = double.tryParse(val.trim());
+                            if (parsed != null &&
+                                parsed >= 1000 &&
+                                parsed <= 6000) {
+                              setState(() {
+                                _hasCustomCalories = true;
+                                _customCalories = parsed;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () {
+                          final next =
+                              (activeCalories - 100).clamp(sliderMin, sliderMax);
+                          setState(() {
+                            _hasCustomCalories = true;
+                            _customCalories = next;
+                            _calorieController.text = next.round().toString();
+                          });
+                        },
+                        child: const Text('-100'),
+                      ),
+                      const SizedBox(width: 6),
+                      OutlinedButton(
+                        onPressed: () {
+                          final next =
+                              (activeCalories + 100).clamp(sliderMin, sliderMax);
+                          setState(() {
+                            _hasCustomCalories = true;
+                            _customCalories = next;
+                            _calorieController.text = next.round().toString();
+                          });
+                        },
+                        child: const Text('+100'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Slider(
+                    value: activeCalories.clamp(sliderMin, sliderMax),
+                    min: sliderMin,
+                    max: sliderMax,
+                    divisions: 132,
+                    label: '${activeCalories.round()} kcal',
+                    onChanged: (v) {
+                      final snapped = (v / 25).round() * 25.0;
+                      setState(() {
+                        _hasCustomCalories = true;
+                        _customCalories = snapped;
+                        _calorieController.text = snapped.round().toString();
+                      });
+                    },
+                  ),
+                  const Divider(height: 16),
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       MetricValue(
-                        label: 'Daily Nutrition Target',
+                        label: 'Chosen Intake',
                         value:
                             '${preview.targetDailyCalories.round()} kcal',
                         subtitle:
                             '${preview.proteinGrams.round()}g P · ${preview.carbGrams.round()}g C · ${preview.fatGrams.round()}g F',
                       ),
                       MetricValue(
-                        label: 'Timeline',
-                        value: '${preview.projectedWeeks} wks',
+                        label: 'Weeks Needed',
+                        value: (wrongDirectionForCut || wrongDirectionForBulk)
+                            ? 'Paused'
+                            : '${preview.projectedWeeks} wks',
                         subtitle: UnitConverter.formatWeightDelta(
                           preview.weeklyWeightChangeKg,
                           profile.unitPreference,
@@ -388,6 +600,25 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
                       ),
                     ],
                   ),
+                  if (wrongDirectionForCut) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Intake (${activeCalories.round()} kcal) is at/above TDEE (${preview.tdee.round()} kcal) — lower intake to cut weight.',
+                      style: const TextStyle(
+                        color: FitxColors.warning,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ] else if (wrongDirectionForBulk) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Intake (${activeCalories.round()} kcal) is at/below TDEE (${preview.tdee.round()} kcal) — raise intake to gain weight.',
+                      style: const TextStyle(
+                        color: FitxColors.warning,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                   const Divider(height: 20),
                   Text(
                     'Protein: ${preview.foodGuidance.proteinExamples}',
@@ -424,7 +655,8 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
             const SizedBox(height: 24),
 
             FilledButton(
-              onPressed: _saving ? null : () => _save(profile),
+              onPressed:
+                  _saving ? null : () => _save(profile, activeCalories),
               child: Text(
                 _saving
                     ? 'Building Plan...'

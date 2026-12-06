@@ -23,11 +23,17 @@ class ExerciseCatalog {
   static List<Exercise> filter({
     required Set<MuscleGroup> targetMuscles,
     required EquipmentContext equipmentContext,
+    bool hasPullUpBar = true,
     String query = '',
   }) {
     final normalized = query.trim().toLowerCase();
     return all.where((e) {
-      if (!e.equipmentNeeded.matchesContext(equipmentContext)) return false;
+      if (!e.equipmentNeeded.matchesContext(
+        equipmentContext,
+        hasPullUpBar: hasPullUpBar,
+      )) {
+        return false;
+      }
       final muscleMatch = targetMuscles.isEmpty ||
           targetMuscles.contains(e.primaryMuscle) ||
           e.secondaryMuscles.any(targetMuscles.contains);

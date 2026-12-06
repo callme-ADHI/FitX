@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../domain/calc/adaptive_scheduler.dart';
 import '../../domain/calc/body_metrics_calc.dart';
 import '../../domain/calc/calc_constants.dart';
+import '../../domain/calc/cardio_calc.dart';
 import '../../domain/calc/feedback_loop_controller.dart';
 import '../../domain/calc/plan_calc.dart';
 import '../../domain/calc/strength_calc.dart';
@@ -196,6 +197,20 @@ class FitxRepository {
         .map((rows) => rows.map(_mapExtraActivity).toList());
   }
 
+  Stream<List<CardioSession>> watchCardioSessions() {
+    return (db.select(db.cardioSessionRows)
+          ..orderBy([(t) => OrderingTerm.desc(t.date)]))
+        .watch()
+        .map((rows) => rows.map(_mapCardioSession).toList());
+  }
+
+  Future<List<CardioSession>> getCardioSessions() async {
+    final rows = await (db.select(db.cardioSessionRows)
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+        .get();
+    return rows.map(_mapCardioSession).toList();
+  }
+
   Stream<List<SessionLog>> watchSessions() {
     return (db.select(db.workoutSessionRows)
           ..orderBy([(t) => OrderingTerm.desc(t.date)]))
@@ -238,6 +253,7 @@ class FitxRepository {
               equipmentContext: profile.equipmentContext.name,
               unitPreference: profile.unitPreference.name,
               startDate: profile.startDate,
+              hasPullUpBar: Value(profile.hasPullUpBar),
               notificationsEnabled: Value(profile.notificationsEnabled),
               navStyle: Value(profile.navStyle.name),
               radialHapticsEnabled: Value(profile.radialHapticsEnabled),
@@ -276,12 +292,36 @@ class FitxRepository {
   Future<void> saveGoalAndInitializePlan({
     required UserProfile profile,
     required Goal goal,
+    double? customDailyCalories,
   }) async {
     await db.transaction(() async {
       await _recalculatePlanAndTargets(
         profile: profile,
         goal: goal,
+        preserveCurrentCalories: customDailyCalories != null,
+        overrideDailyCalories: customDailyCalories,
+      );
+    });
+  }
+
+  /// Updates user's daily calorie intake preference directly (from Settings),
+  /// recomputes timeline weeks/checkpoints and macros, and logs an audit entry.
+  /// Pass null to reset back to the deterministic engine recommendation.
+  Future<void> updateCustomDailyCalories(double? caloriesKcal) async {
+    await db.transaction(() async {
+      final profile = await getProfile();
+      final goal = await getGoal();
+      if (profile == null || goal == null) return;
+
+      final clamped = caloriesKcal?.clamp(1200.0, 6000.0);
+      await _recalculatePlanAndTargets(
+        profile: profile,
+        goal: goal,
         preserveCurrentCalories: false,
+        overrideDailyCalories: clamped,
+        reasonOnChange: clamped == null
+            ? 'Reset daily calories to deterministic engine default.'
+            : 'Updated daily calorie intake preference.',
       );
     });
   }
@@ -290,6 +330,7 @@ class FitxRepository {
     required UserProfile profile,
     required Goal goal,
     required bool preserveCurrentCalories,
+    double? overrideDailyCalories,
     String? reasonOnChange,
   }) async {
     final measurement = await getLatestMeasurement();
@@ -301,16 +342,20 @@ class FitxRepository {
             measurement: measurement,
           )?.bodyFatPercent;
 
+    final effectiveOverride = overrideDailyCalories ??
+        (preserveCurrentCalories && goal.currentDailyCalories > 0
+            ? goal.currentDailyCalories
+            : null);
+
     final plan = PlanCalc.computePlan(
       profile: profile,
       goal: goal,
       measuredBodyFatPercent: measuredBf,
+      overrideDailyCalories: effectiveOverride,
     );
 
     final updatedGoal = goal.copyWith(
-      currentDailyCalories: preserveCurrentCalories
-          ? goal.currentDailyCalories
-          : plan.targetDailyCalories,
+      currentDailyCalories: plan.targetDailyCalories,
     );
 
     await db.into(db.goalRows).insertOnConflictUpdate(
@@ -415,6 +460,10 @@ class FitxRepository {
   Future<void> updateEquipmentContext(EquipmentContext context) =>
       _updateProfileFields(
         UserProfileRowsCompanion(equipmentContext: Value(context.name)),
+      );
+
+  Future<void> updateHasPullUpBar(bool enabled) => _updateProfileFields(
+        UserProfileRowsCompanion(hasPullUpBar: Value(enabled)),
       );
 
   Future<void> updateNotificationsEnabled(bool enabled) =>
@@ -677,8 +726,93 @@ class FitxRepository {
     });
   }
 
+  /// Logs a cardio / conditioning session with deterministic MET calorie burn,
+  /// checks single-session >10% spike guardrail, and checks for cardio plateaus.
+  Future<CardioSpikeCheck> logCardioSession({
+    required CardioActivityType type,
+    required double durationMinutes,
+    double? distanceKm,
+    CardioIntensityZone? zoneOverride,
+    String? notes,
+    DateTime? date,
+  }) async {
+    final when = date ?? DateTime.now();
+    late CardioSpikeCheck spikeCheck;
+
+    await db.transaction(() async {
+      final profile = await getProfile();
+      final weightKg = profile?.weightKg ?? 75.0;
+      final existing = await getCardioSessions();
+
+      spikeCheck = CardioCalc.checkSingleSessionSpike(
+        candidateDurationMinutes: durationMinutes,
+        candidateDistanceKm: distanceKm,
+        history: existing,
+        asOf: when,
+      );
+
+      final zone = zoneOverride ?? type.defaultZone;
+      final kcal = CardioCalc.estimateCaloriesBurned(
+        type: type,
+        weightKg: weightKg,
+        durationMinutes: durationMinutes,
+      );
+
+      final session = CardioSession(
+        id: 'cardio_${when.millisecondsSinceEpoch}',
+        date: when,
+        type: type,
+        durationMinutes: durationMinutes,
+        distanceKm: distanceKm,
+        intensityZone: zone,
+        estimatedCaloriesBurned: kcal,
+        notes: notes,
+      );
+
+      await db.into(db.cardioSessionRows).insert(
+            CardioSessionRowsCompanion.insert(
+              id: session.id,
+              date: session.date,
+              type: session.type.name,
+              durationMinutes: session.durationMinutes,
+              distanceKm: Value(session.distanceKm),
+              intensityZone: session.intensityZone.name,
+              estimatedCaloriesBurned: session.estimatedCaloriesBurned,
+              notes: Value(session.notes),
+            ),
+          );
+
+      // Step 6 plateau check across consecutive cardio sessions of same type
+      final allCardio = [...existing, session];
+      final existingAlerts = await db.select(db.plateauAlertRows).get();
+      final existingKeys = existingAlerts
+          .where((a) => a.status != PlateauAlertStatus.dismissed.name)
+          .map((a) => a.muscleGroupOrLift)
+          .toSet();
+      final cardioPlateaus = CardioCalc.evaluateCardioPlateaus(
+        sessions: allCardio,
+        activeOrDismissedAlertKeys: existingKeys,
+        checkDate: when,
+      );
+      for (final alert in cardioPlateaus) {
+        await db.into(db.plateauAlertRows).insertOnConflictUpdate(
+              PlateauAlertRowsCompanion.insert(
+                id: alert.id,
+                muscleGroupOrLift: alert.muscleGroupOrLift,
+                triggeredDate: alert.triggeredDate,
+                status: alert.status.name,
+                isOvertraining: Value(alert.isOvertraining),
+                notes: Value(alert.notes),
+              ),
+            );
+      }
+    });
+
+    return spikeCheck;
+  }
+
   /// Confirms or dismisses a PlateauAlert. On confirm, applies an active deload
-  /// (never full rest) to weekly targets and logs an AdjustmentLogEntry.
+  /// (never full rest) to weekly targets or schedules a cardio recovery week.
   Future<void> respondToPlateauAlert({
     required PlateauAlert alert,
     required bool confirmDeload,
@@ -693,6 +827,23 @@ class FitxRepository {
 
       if (confirmDeload) {
         final now = DateTime.now();
+        final isCardioAlert = alert.muscleGroupOrLift.startsWith('Cardio · ');
+
+        if (isCardioAlert) {
+          await db.into(db.adjustmentLogRows).insert(
+                AdjustmentLogRowsCompanion.insert(
+                  id: 'adj_cardio_deload_${now.millisecondsSinceEpoch}',
+                  date: now,
+                  reason:
+                      'User confirmed lower-volume Zone 2 recovery week for ${alert.muscleGroupOrLift} to resolve pace/output plateau.',
+                  oldValue: 'Standard conditioning load',
+                  newValue: 'Zone 2 recovery week (-35% volume)',
+                  affectedMetric: AffectedMetric.deload.name,
+                ),
+              );
+          return;
+        }
+
         final reductionFactor = alert.isOvertraining ? 0.50 : 0.65;
         final pctStr = alert.isOvertraining ? '50%' : '35%';
 
@@ -829,6 +980,7 @@ class FitxRepository {
 
     final weights = await getWeightEntries();
     final liftHistories = _buildLiftHistories(sessions);
+    final cardioSessions = await getCardioSessions();
     final existingAlerts = await db.select(db.plateauAlertRows).get();
     final existingNames = existingAlerts
         .where((a) => a.status != PlateauAlertStatus.dismissed.name)
@@ -840,6 +992,7 @@ class FitxRepository {
       predictedWeeklyWeightChangeKg: plan.weeklyWeightChangeKg,
       weightEntries: weights,
       liftHistories: liftHistories,
+      cardioSessions: cardioSessions,
       activeOrDismissedAlertLifts: existingNames,
       checkDate: checkDate,
     );
@@ -1055,6 +1208,7 @@ class FitxRepository {
         equipmentContext: EquipmentContext.values.byName(row.equipmentContext),
         unitPreference: UnitPreference.values.byName(row.unitPreference),
         startDate: row.startDate,
+        hasPullUpBar: row.hasPullUpBar,
         notificationsEnabled: row.notificationsEnabled,
         navStyle: NavStyle.values.byName(row.navStyle),
         radialHapticsEnabled: row.radialHapticsEnabled,
@@ -1103,8 +1257,9 @@ class FitxRepository {
             .where((s) => s.isNotEmpty)
             .map(MuscleGroup.values.byName)
             .toList(),
-        equipmentNeeded: ExerciseEquipment.values.byName(row.equipmentNeeded),
+        equipmentNeeded: ExerciseEquipment.fromStorage(row.equipmentNeeded),
         difficulty: ExerciseDifficulty.values.byName(row.difficulty),
+        bodyweightProgressionTier: row.bodyweightProgressionTier,
         isDeadlift: row.isDeadlift,
         isCompound: row.isCompound,
       );
@@ -1174,5 +1329,16 @@ class FitxRepository {
         muscleGroupTag: MuscleGroup.values.byName(row.muscleGroupTag),
         quantity: row.quantity,
         bonusSetCredit: row.bonusSetCredit,
+      );
+
+  CardioSession _mapCardioSession(CardioSessionRow row) => CardioSession(
+        id: row.id,
+        date: row.date,
+        type: CardioActivityType.values.byName(row.type),
+        durationMinutes: row.durationMinutes,
+        distanceKm: row.distanceKm,
+        intensityZone: CardioIntensityZone.values.byName(row.intensityZone),
+        estimatedCaloriesBurned: row.estimatedCaloriesBurned,
+        notes: row.notes,
       );
 }

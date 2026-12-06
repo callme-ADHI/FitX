@@ -50,6 +50,16 @@ class _ProgressTrackerScreenState extends ConsumerState<ProgressTrackerScreen>
   }
 
   @override
+  void didUpdateWidget(covariant ProgressTrackerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextIdx = widget.initialTabIndex.clamp(0, 2);
+    if (oldWidget.initialTabIndex != widget.initialTabIndex &&
+        _tabController.index != nextIdx) {
+      _tabController.animateTo(nextIdx);
+    }
+  }
+
+  @override
   void dispose() {
     _tabController.dispose();
     _weightController.dispose();
@@ -111,6 +121,9 @@ class _ProgressTrackerScreenState extends ConsumerState<ProgressTrackerScreen>
         ref.watch(measurementsStreamProvider).valueOrNull ?? [];
     final bfResult = ref.watch(latestBodyFatProvider);
     final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
+    final cardioSessions =
+        ref.watch(cardioSessionsStreamProvider).valueOrNull ?? [];
+    final cardioLedger = ref.watch(cardioLedgerProvider);
 
     if (profile == null || goal == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -510,7 +523,62 @@ class _ProgressTrackerScreenState extends ConsumerState<ProgressTrackerScreen>
                       ),
                       const SizedBox(height: 20),
 
-                      // 4. BODY MEASUREMENTS & COMPOSITIONS
+                      // 4. CARDIO LOAD & ACWR TELEMETRY
+                      if (cardioLedger != null) ...[
+                        const FitxHudHeader('Conditioning Load & ACWR'),
+                        const SizedBox(height: 10),
+                        FitxCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    cardioLedger.acwr == null
+                                        ? 'ACWR: ${cardioLedger.acwrZone.label}'
+                                        : 'ACWR: ${cardioLedger.acwr!.toStringAsFixed(2)} (${cardioLedger.acwrZone.label})',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                      color: cardioLedger.isDangerAcwr
+                                          ? FitxColors.danger
+                                          : FitxColors.textPrimary,
+                                    ),
+                                  ),
+                                  MinimalTag(
+                                    '${cardioSessions.length} total',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'This week: ${cardioLedger.completedSessionsThisWeek}/${cardioLedger.targetSessionsThisWeek} sessions · '
+                                '${cardioLedger.minutesThisWeek.round()} min · '
+                                '${cardioLedger.caloriesBurnedThisWeek.round()} kcal burned',
+                                style: const TextStyle(
+                                  color: FitxColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '7d acute load: ${cardioLedger.acute7DayLoad.round()} MET-min · '
+                                '28d weekly avg: ${cardioLedger.chronic28DayWeeklyAvgLoad.round()} MET-min (sweet spot 0.80–1.30)',
+                                style: const TextStyle(
+                                  color: FitxColors.textMuted,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+
+                      // 5. BODY MEASUREMENTS & COMPOSITIONS
                       const FitxHudHeader('Body Measurements (Tape)'),
                       const SizedBox(height: 10),
                       FitxCard(
